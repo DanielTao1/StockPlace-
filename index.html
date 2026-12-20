@@ -57,6 +57,21 @@
     .row > div:first-child { flex: 1; min-width: 0; }
     .sm { padding: 4px 8px; margin: 0; }
     .wide { width: 100%; }
+    .felt { background: radial-gradient(ellipse at 50% 30%, #1f8a55, #0d4a2b 80%); border-radius: 18px; padding: 12px 12px 6px; border: 4px solid #6b4423; box-shadow: inset 0 0 40px #0009, 0 4px 14px #0006; margin: 8px 0; }
+    .bjr { padding: 8px 6px 10px; border-radius: 12px; margin-bottom: 6px; color: #d9f5e4; }
+    .bjr.bja { background: #ffffff1c; outline: 2px solid #fde047; }
+    .pks { display: flex; padding-right: 10px; min-height: 66px; margin-top: 4px; flex-wrap: wrap; row-gap: 6px; }
+    .pk { position: relative; width: 46px; height: 64px; border-radius: 7px; background: #fff; color: #111; margin-right: -12px; box-shadow: 0 2px 7px #0008; font-family: system-ui, sans-serif; flex: none; }
+    .pk b { position: absolute; left: 4px; top: 2px; font-size: 16px; line-height: 1; }
+    .pk i { position: absolute; left: 4px; top: 19px; font-style: normal; font-size: 13px; line-height: 1; }
+    .pk u { position: absolute; right: 4px; bottom: 2px; text-decoration: none; font-size: 24px; line-height: 1; }
+    .pk.rd { color: #d32f2f; }
+    .pk.bk { background: repeating-linear-gradient(45deg, #c62828 0 4px, #8e0000 4px 8px); border: 3px solid #fff; }
+    .pk.nw { animation: pkin .35s ease-out; }
+    @keyframes pkin { from { transform: translateY(-34px) rotate(-10deg); opacity: 0; } }
+    .bjb { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .bjb button { margin: 0; padding: 14px 4px; font-size: 16px; }
+    .bjres { text-align: center; font-size: 20px; font-weight: 800; padding: 4px 0; }
     .badge { font-size: 11px; padding: 1px 7px; border-radius: 9px; background: var(--ac); color: #fff; white-space: nowrap; }
     /* 浮层：交易面板 / 弹窗 / 通用底部面板 */
     .layer { position: fixed; inset: 0; display: none; }
@@ -207,9 +222,9 @@
       HD = {},
       CT = [],
       CD = []; // 股票 / 持仓 / 合约 / K线
+    let NQ = {};
     let WK = [],
       GL = [],
-      BL = [],
       RW = [],
       TX = [],
       HI = []; // 周榜 / 总榜 / 奖励 / 转账 / 交易记录
@@ -726,14 +741,12 @@
         HI = r.data || [];
       }
       if (tab == 'b') {
-        const [g, c, bt] = await Promise.all([
+        const [g, c] = await Promise.all([
           sb.from('leaderboard_global').select('*').order('rnk').limit(50),
           sb.from('reward_claims').select('*').order('created_at', { ascending: false }),
-          sb.rpc('bot_board'),
         ]);
         GL = g.data || [];
         RW = c.data || [];
-        if (bt.data) BL = bt.data;
       }
       if (tab == 'x') {
         const r = await sb.from('transfers').select('*').order('created_at', { ascending: false }).limit(50);
@@ -757,6 +770,19 @@
         }
         if (pf && pf.data) pf.data.forEach((x) => (CP[x.symbol] = x));
         if (nw && nw.data) CNW[cs0] = nw.data;
+        sb.rpc('news_left', { p_symbol: cs0 }).then((q) => {
+          if (q.data) {
+            NQ[cs0] = q.data;
+            if (tab == 'c' && csym == cs0) R();
+          }
+        });
+      }
+      if (tab == 'z' && !BJbusy) {
+        const r = await sb.rpc('bj_state');
+        if (r.data && !BJbusy) {
+          BJ = r.data;
+          me.cash = r.data.bal;
+        }
       }
       if (tab == 'e') await lex();
       if (tab == 's' || tab == 'v') await lhc();
@@ -988,6 +1014,8 @@
       send_gift: 'sell',
       open_contract: 'buy',
       close_contract: 'sell',
+      close_contract_part: 'sell',
+      bj_deal: 'buy',
       buy_asset: 'buy',
       buy_asset_v2: 'buy',
       sell_asset: 'sell',
@@ -1106,19 +1134,16 @@
     V.h = () =>
       `<div class="c sc"><table>${HI.map((r) => `<tr><td>${tm(r.created_at)}<td>${r.symbol}<td class="${r.side == 'buy' ? 'u' : 'd'}">${r.side == 'buy' ? '买入' : '卖出'}<td>${f(r.qty)}@${f(r.price, 2)}</tr>`).join('') || '<tr><td>暂无交易</tr>'}</table></div>`;
     
-    const botTable = () =>
-      `<table>${BL.map((x) => `<tr onclick="home('${esc(x.username)}')"><td>${x.rnk < 4 ? ['🥇', '🥈', '🥉'][x.rnk - 1] : x.rnk}<td>🤖 ${esc(x.username)} <span class=badge>${vn(+x.vip)}</span><br><span class=m>${x.active ? '🟢 正在交易' : '💤 休息中'}${x.last_act ? ' · 最近 ' + tm(x.last_act) : ''}</span><td>$${f(x.total)}<br><span class="${x.pct >= 0 ? 'u' : 'd'}">${x.pct >= 0 ? '+' : ''}${f(x.pct * 100, 1)}%</span>${x.day_pct == null ? '' : ` <span class="${x.day_pct >= 0 ? 'u' : 'd'} m">24h ${x.day_pct >= 0 ? '+' : ''}${f(x.day_pct * 100, 1)}%</span>`}</tr>`).join('') || '<tr><td>暂无数据</tr>'}</table><p class=m>🤖 9 个机器人玩家，每天各在固定 3 小时（美东）自动买卖、买资产、合成碎片。8 个是新手，有赚有亏；1 个是高手。机器人不占玩家榜和每周奖励名额。点击可查看家园。</p>`;
     V.b = () => {
       const w = bd == 'w',
-        rb = bd == 'r',
         L = w ? WK : GL,
         mw = WK.find((x) => x.username == me.username),
         wr = mw ? mw.rnk : 0,
         d = rw(wr),
         cl = mw && mw.claimed;
       const row = (x) =>
-        `<tr class="${x.username == me.username ? 'on' : ''}" onclick="home('${esc(x.username)}')"><td>${x.rnk < 4 ? ['🥇', '🥈', '🥉'][x.rnk - 1] : x.rnk}<td>${esc(x.username)} ${x.vip == null ? '' : `<span class=badge>${vn(+x.vip)}</span>`} ${dot(x.username)}<td>${w ? (x.pct >= 0 ? '+' : '') + f(x.pct * 100, 2) + '%<br><span class=m>$' + f(x.total) + '</span>' : '$' + f(x.total)}</tr>`;
-      return `<div class=c><div class=r><button class="${w || rb ? '' : 'on'}" onclick="bd='g';go('b')">🌍 全球榜</button><button class="${w ? 'on' : ''}" onclick="bd='w';go('b')">📅 每周榜</button><button class="${rb ? 'on' : ''}" onclick="bd='r';go('b')">🤖 机器人榜</button></div>${rb ? botTable() : `<table>${L.slice(0, 30).map(row).join('') || '<tr><td>暂无数据</tr>'}</table><p class=m>👆 点击玩家，查看 VIP 等级和他的家园 · 榜单每 30 秒更新一次</p>`}</div>
+        `<tr class="${x.username == me.username ? 'on' : ''}" onclick="home('${esc(x.username)}')"><td>${x.rnk < 4 ? ['🥇', '🥈', '🥉'][x.rnk - 1] : x.rnk}<td>${x.is_bot ? '🤖 ' : ''}${esc(x.username)} ${x.vip == null ? '' : `<span class=badge>${vn(+x.vip)}</span>`} ${dot(x.username)}<td>${w ? (x.pct >= 0 ? '+' : '') + f(x.pct * 100, 2) + '%<br><span class=m>$' + f(x.total) + '</span>' : '$' + f(x.total)}</tr>`;
+      return `<div class=c><div class=r><button class="${w ? '' : 'on'}" onclick="bd='g';go('b')">🌍 全球榜</button><button class="${w ? 'on' : ''}" onclick="bd='w';go('b')">📅 每周榜</button></div><table>${L.slice(0, 30).map(row).join('') || '<tr><td>暂无数据</tr>'}</table><p class=m>👆 点击玩家，查看 VIP 等级和他的家园 · 榜单每 30 秒更新一次 · 🤖 = 机器人玩家（和真人一起排名）</p></div>
     <div class=c><b>🎁 每周排名奖励</b><p class=m>周榜第1名💎1000 · 第2名💎600 · 第3名💎300 · 4-10名💎100 · 🔴可领取 🟢已领取</p>我的周榜排名：${wr ? '第 ' + wr + ' 名' : '暂无'}，可领 💎${d}<br><button onclick=claim() ${cl || !d ? 'disabled' : ''}>${cl ? '🟢 本周已领取' : d ? '🔴 领取奖励' : '未上榜'}</button><table>${RW.map((r) => `<tr><td>第${r.week}周<td>第${r.rnk}名<td>💎${r.diamonds}<td>${tm(r.created_at)}</tr>`).join('')}</table></div>`;
     };
     
@@ -1148,6 +1173,46 @@
     V.u = () =>
       `<div class=c><b>👤 账号</b><p class=m>用户名：${esc(me.username)}</p></div><div class=c><b>🔑 恢复码</b><p class=m>忘记密码时用它重置。重新生成后旧恢复码作废，请保存好。</p><button onclick=mrc()>生成 / 重新生成恢复码</button></div><div class=c><b style="color:var(--up)">⚠️ 删除账号</b><p class=m>永久删除账号及全部资产、持仓、合约和记录，无法恢复。需要输入密码确认。</p><input id=dp type=password placeholder="输入密码确认"><button class="bu wide" onclick=dacc()>永久删除账号</button></div>`;
     
+    /* ----- 合约部分平仓 ----- */
+    let CCP = null;
+    const ccE = (c) => c.margin * (1 + c.lev * (c.side == 'long' ? 1 : -1) * (px(c.symbol) / c.entry - 1));
+    function ccp(id) {
+      if (!CT.find((x) => x.id == id)) return;
+      CCP = { id, p: 50 };
+      ccpR();
+    }
+    function ccpInfo() {
+      const c = CT.find((x) => x.id == CCP.id);
+      if (!c) return '';
+      const p = CCP.p,
+        eq = ccE(c),
+        part = (eq * p) / 100,
+        pm = (c.margin * p) / 100,
+        ok = p == 100 || (pm >= 100 && c.margin - pm >= 100);
+      return `平仓 <b>${p}%</b>：保证金 $${f(pm)} → 预计到账 <b class="${part >= pm ? 'u' : 'd'}">$${f(part)}</b>（${part >= pm ? '+' : ''}${f(part - pm)}）<br>剩余 ${f(100 - p)}% 继续持仓（保证金 $${f(c.margin - pm)}）${ok ? '' : '<br><span class=d>平仓和剩余的保证金都要 ≥ $100，请换个比例</span>'}`;
+    }
+    function ccpR() {
+      const c = CT.find((x) => x.id == CCP.id);
+      if (!c) return modalX();
+      modal(`<div class=sheet><div class=r><b style="flex:1">${c.symbol} ${c.side == 'long' ? '多' : '空'}${c.lev}x · 平仓</b><button onclick=modalX() style="flex:none;background:#8886">✕</button></div>
+    <p class=m>保证金 $${f(c.margin)} · 当前价值 $${f(ccE(c))} · 开仓价 $${f(c.entry, 2)}</p>
+    <div class=r style="margin:6px 0">${[10, 25, 50, 75, 100].map((n) => `<button class="${n == CCP.p ? 'on' : 'off'}" style="padding:8px 2px;margin:0" onclick="ccpSet(${n})">${n}%</button>`).join('')}</div>
+    <input id=ccpi type=number min=1 max=100 value="${CCP.p}" oninput="ccpIn(this.value)" placeholder="自定义比例 1-100">
+    <p id=ccpt class=m>${ccpInfo()}</p><button class="${c.side == 'long' ? 'bd' : 'bu'} wide" onclick=ccpGo()>确认平仓</button></div>`);
+    }
+    function ccpSet(n) {
+      CCP.p = n;
+      ccpR();
+    }
+    function ccpIn(v) {
+      CCP.p = Math.max(1, Math.min(100, Math.floor(+v) || 1));
+      $('ccpt').innerHTML = ccpInfo();
+    }
+    async function ccpGo() {
+      const ok = await rp('close_contract_part', { p_id: CCP.id, p_pct: CCP.p }, '已平仓');
+      if (ok) modalX();
+    }
+    
     /* ----- 合约 ----- */
     V.l = () => {
       const op = CT.filter((c) => c.status == 'open'),
@@ -1159,7 +1224,7 @@
           .map((c) => {
             const e = eqf(c),
               g = (e / c.margin - 1) * 100;
-            return `<tr><td>${c.symbol}<td class="${c.side == 'long' ? 'u' : 'd'}">${c.side == 'long' ? '多' : '空'}${c.lev}x<td class="${g >= 0 ? 'u' : 'd'}">${g >= 0 ? '+' : ''}${f(g, 1)}%<td>$${f(e)}<td><button onclick="cc(${c.id})" class=sm>平仓</button></tr>`;
+            return `<tr><td>${c.symbol}<td class="${c.side == 'long' ? 'u' : 'd'}">${c.side == 'long' ? '多' : '空'}${c.lev}x<td class="${g >= 0 ? 'u' : 'd'}">${g >= 0 ? '+' : ''}${f(g, 1)}%<td>$${f(e)}<td><button onclick="ccp(${c.id})" class=sm>平仓</button></tr>`;
           })
           .join('') || '<tr><td>暂无</tr>'
       }</table></div>
@@ -1217,6 +1282,136 @@
     };
     
     /* ---------- 标签栏 ---------- */
+    /* ---------- 🎰 赌场：21点 ---------- */
+    let BJ = null,
+      BJbusy = false,
+      BJbet = 1000,
+      BJnew = new Set();
+    const SU = ['♠', '♥', '♦', '♣'],
+      RK = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    const bjv = (c) => {
+      const r = c % 13;
+      return r == 0 ? 11 : r >= 9 ? 10 : r + 1;
+    };
+    const bjt = (cs) => {
+      let t = 0,
+        a = 0;
+      cs.forEach((c) => {
+        t += bjv(c);
+        if (c % 13 == 0) a++;
+      });
+      while (t > 21 && a > 0) {
+        t -= 10;
+        a--;
+      }
+      return [t, a > 0];
+    };
+    const pk = (c, key) =>
+      c == null
+        ? '<div class="pk bk"></div>'
+        : `<div class="pk${Math.floor(c / 13) == 1 || Math.floor(c / 13) == 2 ? ' rd' : ''}${BJnew.has(key) ? ' nw' : ''}"><b>${RK[c % 13]}</b><i>${SU[Math.floor(c / 13)]}</i><u>${SU[Math.floor(c / 13)]}</u></div>`;
+    const BJR = {
+      blackjack: ['🃏 Blackjack！赔 3:2', 'u'],
+      win: ['🎉 赢', 'u'],
+      push: ['🤝 平局（退回本金）', ''],
+      lose: ['😵 输', 'd'],
+      bust: ['💥 爆牌', 'd'],
+      surrender: ['🏳️ 投降（退回一半）', ''],
+    };
+    const BJA = {
+      hit: ['要牌 Hit', 'bu'],
+      stand: ['停牌 Stand', 'bd'],
+      double: ['加倍 Double', ''],
+      split: ['分牌 Split', ''],
+      surrender: ['投降 Surrender', 'off'],
+    };
+    const bjKeys = (b) => {
+      const k = new Set();
+      if (!b || !b.hands) return k;
+      b.hands.forEach((h, i) => h.c.forEach((_, j) => k.add('h' + i + 'c' + j)));
+      (b.dealer || []).forEach((_, j) => k.add('d' + j));
+      return k;
+    };
+    async function bjDo(fn, args) {
+      if (BJbusy) return;
+      BJbusy = true;
+      try {
+        const old = BJ,
+          r = await sb.rpc(fn, args);
+        if (r.error) {
+          sfx('err');
+          msg(er(r.error));
+          return;
+        }
+        const o = bjKeys(old && old.phase != 'done' ? old : null);
+        BJ = r.data;
+        me.cash = r.data.bal;
+        BJnew = new Set([...bjKeys(BJ)].filter((k) => !o.has(k)));
+        clearTimeout(bjDo.t);
+        bjDo.t = setTimeout(() => (BJnew = new Set()), 800);
+        sfx(fn == 'bj_deal' ? 'buy' : BJ.phase == 'done' ? (BJ.net > 0 ? 'claim' : BJ.net < 0 ? 'sell' : 'ok') : 'ok');
+        R(true);
+        ld('mid');
+      } finally {
+        BJbusy = false;
+      }
+    }
+    const bjDeal = () => {
+      BJbet = Math.floor(BJbet);
+      if (!(BJbet >= 100 && BJbet <= 5e6)) return msg('下注范围 100 – 5,000,000 金币');
+      bjDo('bj_deal', { p_bet: BJbet });
+    };
+    const bjAct = (a) => bjDo('bj_play', { p_act: a });
+    const bjBet = (n) => {
+      BJbet = Math.max(100, Math.min(5e6, Math.floor(n)));
+      R(true);
+    };
+    V.z = () => {
+      const B = BJ || { phase: 'none', bal: me.cash },
+        ph = B.phase,
+        bal = +me.cash,
+        hs = B.hands || [],
+        dl = B.dealer || [],
+        done = ph == 'done',
+        play = ph == 'play' || ph == 'insurance';
+      const dt = dl.length ? bjt(dl) : [0, false];
+      const dealerH = dl.length
+        ? `<div class=bjr><div class=m>庄家 Dealer ${done || dl.length > 1 ? '' : ''}<b style="color:#fff">${done ? dt[0] + (dt[0] > 21 ? ' 爆牌' : dt[0] == 21 && dl.length == 2 ? ' Blackjack' : '') : '亮牌 ' + dt[0]}</b></div><div class=pks>${dl.map((c, j) => pk(c, 'd' + j)).join('')}${B.hidden ? pk(null) : ''}</div></div>`
+        : '<div class=bjr style="text-align:center;opacity:.8">🎰 请先下注发牌</div>';
+      const hands = hs
+        .map((h, i) => {
+          const t = bjt(h.c),
+            act = play && ph == 'play' && i == B.cur && !h.done,
+            rs = h.res ? BJR[h.res] : null;
+          return `<div class="bjr ${act ? 'bja' : ''}"><div class=m>${hs.length > 1 ? '第 ' + (i + 1) + ' 手 · ' : '你 · '}下注 $${f(h.bet)}${act ? ' ← 当前' : ''} · <b style="color:#fff">${t[0]}${t[1] && t[0] < 21 ? ' 软' : ''}${t[0] > 21 ? ' 爆牌' : ''}</b></div><div class=pks>${h.c.map((c, j) => pk(c, 'h' + i + 'c' + j)).join('')}</div>${rs ? `<div class="${rs[1]}" style="font-weight:700;margin-top:4px">${rs[0]}　${h.pay - h.bet >= 0 ? '+' : ''}${f(h.pay - h.bet)}</div>` : ''}</div>`;
+        })
+        .join('');
+      let ctl = '';
+      if (ph == 'insurance') {
+        const ic = hs[0].bet / 2;
+        ctl = `<p class=m style="color:#fff">庄家亮牌是 A。要买保险吗？保险 $${f(ic)}，庄家若是 Blackjack 赔 2:1（你的本金不亏）。</p><div class=r><button class=bu ${bal < ic ? 'disabled' : ''} onclick="bjAct('insure')">买保险 $${f(ic)}</button><button class=off onclick="bjAct('noinsure')">不买</button></div>`;
+      } else if (ph == 'play') {
+        ctl = `<div class=bjb>${B.actions.map((a) => `<button class="${BJA[a][1]}" onclick="bjAct('${a}')">${BJA[a][0]}</button>`).join('')}</div>`;
+      } else {
+        const last = done
+          ? `<div class="bjres ${B.net > 0 ? 'u' : B.net < 0 ? 'd' : ''}">本局 ${B.net > 0 ? '赢 +' : B.net < 0 ? '输 -' : '持平 '}$${f(Math.abs(B.net))}</div>`
+          : '';
+        ctl =
+          last +
+          `<div class=r style="margin:6px 0;flex-wrap:wrap">${[100, 1000, 10000, 100000, 1000000].map((n) => `<button class="${BJbet == n ? 'on' : 'off'}" style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${n})">${n >= 1e6 ? '1M' : n >= 1e3 ? n / 1e3 + 'K' : n}</button>`).join('')}<button class=off style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${Math.floor(bal / 4)})">¼ 资金</button><button class=off style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${Math.floor(bal / 2)})">½ 资金</button></div><input id=bjin type=number placeholder="自定义下注（100 – 5,000,000）" value="${BJbet}" oninput="BJbet=Math.floor(+this.value)"><button class="bu wide" style="font-size:17px" onclick="bjDeal()" ${bal < 100 ? 'disabled' : ''}>🃏 ${done ? '再来一局' : '发牌'}　$${f(BJbet)}</button>`;
+      }
+      return `<div class=c><b>🎰 赌场 · 21点 Blackjack</b><br><span class=m>用金币下注 · 余额 $${f(bal)} · 已玩 ${f(B.rounds || 0)} 局 · 累计 <span class="${(B.net_total || 0) >= 0 ? 'u' : 'd'}">${(B.net_total || 0) >= 0 ? '+' : ''}${f(B.net_total || 0)}</span></span></div>
+    <div class=felt>${dealerH}${hands}</div><div class=c>${ctl}</div>
+    <div class=c><details><summary><b>📖 规则（和赌场一样）</b></summary><div class=m style="line-height:1.7;margin-top:6px">
+    • <b>6 副牌</b>，发到约 75% 洗牌。目标：点数比庄家大但不超过 21。A=1 或 11，J/Q/K=10。<br>
+    • <b>Blackjack</b>（A+10点牌）赔 <b>3:2</b>；庄家也有则平局。分牌后的 21 点只算普通 21，赔 1:1。<br>
+    • 庄家 <b>16 点以下必须要牌，17 点（含软 17）停牌</b>。庄家 A 或 10 点牌亮牌时会偷看暗牌，有 Blackjack 直接结算。<br>
+    • <b>加倍 Double</b>：前两张牌可以，下注翻倍，只再拿 1 张牌；分牌后也可以加倍。<br>
+    • <b>分牌 Split</b>：两张点数相同（10/J/Q/K 都算 10）可分成两手，最多 4 手；A 分牌后每手只发 1 张牌且不能再分。<br>
+    • <b>保险 Insurance</b>：庄家亮 A 时可买（本金的一半），庄家 Blackjack 赔 2:1。<br>
+    • <b>投降 Surrender</b>：第一手牌第一个动作可投降，退回一半本金（庄家有 Blackjack 时不能投降）。<br>
+    • 下注 $100 – $5,000,000。游戏币是虚拟的，仅供娱乐。</div></details></div>`;
+    };
     const TABS = (bad) => [
       ['v', 'VIP'],
       ['m', '📈 行情', 1],
@@ -1224,6 +1419,7 @@
       ['l', '⚡ 合约', 1],
       ['a', '🏠 资产', 1],
       ['c', '🏢 公司', 1],
+      ['z', '🎰 赌场', 1],
       ['k', '🎒 背包' + gdot(), 1],
       ['e', '🔄 交易所'],
       ['n', '新闻'],
@@ -1836,7 +2032,6 @@
     /* ---------- 12. 公司与控股 ---------- */
     const ownerPanel = () => `<div class=c><b>👑 大股东权限</b><p class=m>控股期间不能对自己的公司开杠杆合约；价格影响有上限，防止过度操纵。</p>
     <b>✏️ 改名</b> <span class=m>$200,000 · 24小时一次</span><input id=cnm maxlength=8 placeholder="新公司名（2-8字）"><button style="width:100%" onclick=cRename()>改名</button>
-    <b>📢 发布公司公告</b> <span class=m>$50,000 · 3小时一次 · 利好 +2%~+6%，丑闻 −3%~−8%</span><select id=cnt><option value=good>🟢 利好公告</option><option value=bad>🔴 丑闻 / 利空公告</option></select><input id=cnh maxlength=30 placeholder="标题（4-30字）"><input id=cnb maxlength=120 placeholder="内容（10-120字）"><button style="width:100%" onclick=cNews()>发布公告</button>
     <b>💹 回购股份（推高股价）</b> <span class=m>用自己的钱买入流通股，最多推高5% · 1小时一次</span><input id=cba type=number placeholder="回购金额（至少 $10,000）"><button class=bu style="width:100%" onclick=cBuy()>回购</button>
     <b>📉 增发新股（套现，股价下跌）</b> <span class=m>按95%市价发行，每增发1%股价约 −0.8%；持股比例被稀释，可能失去控股</span><select id=cis><option value=1>1%</option><option value=2>2%</option><option value=3>3%</option><option value=4>4%</option><option value=5>5%</option></select><button class=bd style="width:100%" onclick=cIss()>增发</button>
     <b>🤝 出售公司</b> <span class=m>以市价 +3% 卖出你的全部股份。需持股满72小时。</span>${sellPanel()}</div>`;
@@ -1903,7 +2098,15 @@
           })
           .join('') || '<p class=m>暂无新闻</p>'
       }</div>`;
-      return head + about + holders + nws + (isO ? ownerPanel() : '');
+      const nq = NQ[csym] || {},
+        vl = vlv();
+      const newsP =
+        my > 0
+          ? `<div class=c><b>📢 发布公司消息</b> <span class=m>持有这家公司的股票就能发 · $50,000 一条</span>
+    <p class=m>你是 <b>${vn(vl)}</b>：每 3 小时可发 <b>${vl + 1}</b> 次（每升一级多 1 次，每家公司分开算）${nq.allowed ? ` · 已用 ${nq.used}，还剩 <b>${nq.left}</b> 次${nq.left == 0 && nq.next_at ? '，下次可发：' + tm(nq.next_at) : ''}` : ''}<br>${isO ? '控股股东：利好 +2%~+6%，利空 −3%~−8%' : '普通股东：影响减半（利好 +1%~+3%，利空 −1.5%~−4%）；持股 51% 以上影响更大'}</p>
+    <select id=cnt><option value=good>🟢 利好消息</option><option value=bad>🔴 利空 / 丑闻消息</option></select><input id=cnh maxlength=30 placeholder="标题（4-30字）"><input id=cnb maxlength=120 placeholder="内容（10-120字）"><button style="width:100%" onclick=cNews()>发布消息</button></div>`
+          : '';
+      return head + about + holders + nws + newsP + (isO ? ownerPanel() : '');
     };
     cs = (s) => {
       csym = s;
@@ -1921,8 +2124,8 @@
       rp(
         'owner_news',
         { p_symbol: csym, p_tone: $('cnt').value, p_headline: $('cnh').value.trim(), p_body: $('cnb').value.trim() },
-        '公告已发布',
-      );
+        '消息已发布',
+      ).then((o) => o && ft().then(() => R(true)));
     cBuy = () => rp('buyback', { p_symbol: csym, p_amount: Math.floor(+$('cba').value) }, '回购完成');
     cIss = () => rp('issue_shares', { p_symbol: csym, p_pct: +$('cis').value }, '增发完成');
     cSell = () => {
@@ -4059,6 +4262,112 @@
       分: ' pts',
       到: ' to ',
       多: 'many',
+      '机器人玩家（和真人一起排名）': 'bot players (ranked together with real players)',
+      合约部分平仓: 'Partial close',
+      预计到账: 'estimated payout',
+      '继续持仓（保证金': 'stays open (margin',
+      平仓和剩余的保证金都要: 'Both the closed and remaining margin must be',
+      '，请换个比例': ', please pick another percentage',
+      当前价值: 'Current value',
+      开仓价: 'Entry price',
+      自定义比例: 'Custom percent',
+      '！赔 3:2': '! Pays 3:2',
+      '🎉 赢': '🎉 Win',
+      '平局（退回本金）': 'Push (bet returned)',
+      '😵 输': '😵 Lose',
+      爆牌: 'Bust',
+      '投降（退回一半）': 'Surrender (half returned)',
+      '要牌 Hit': 'Hit',
+      '停牌 Stand': 'Stand',
+      '加倍 Double': 'Double',
+      '分牌 Split': 'Split',
+      '投降 Surrender': 'Surrender',
+      下注范围: 'Bet range',
+      '庄家 Dealer': 'Dealer',
+      亮牌: 'Showing',
+      请先下注发牌: 'Place a bet and deal',
+      '你 ·': 'You ·',
+      下注: 'Bet',
+      '28 软': 'soft',
+      软: 'soft',
+      '庄家亮牌是 A。要买保险吗？保险': 'Dealer shows an Ace. Take insurance? Insurance costs',
+      '，庄家若是 Blackjack 赔 2:1（你的本金不亏）。': '. If the dealer has Blackjack it pays 2:1 (you break even).',
+      买保险: 'Insure',
+      不买: 'No thanks',
+      本局: 'This round:',
+      '赢 +': 'Won +',
+      '输 -': 'Lost -',
+      持平: 'Even',
+      '¼ 资金': '¼ bankroll',
+      '½ 资金': '½ bankroll',
+      自定义下注: 'Custom bet',
+      再来一局: 'Deal again',
+      发牌: 'Deal',
+      '赌场 · 21点 Blackjack': 'Casino · Blackjack',
+      '用金币下注 · 余额': 'Bet with coins · Balance',
+      已玩: 'Played',
+      '局 · 累计': 'rounds · Total',
+      '规则（和赌场一样）': 'Rules (same as a real casino)',
+      副牌: 'decks',
+      '，发到约 75% 洗牌。目标：点数比庄家大但不超过 21。A': ', reshuffled at ~75%. Goal: beat the dealer without going over 21. A',
+      '或 11，J/Q/K': 'or 11, J/Q/K',
+      '（A+10点牌）赔': '(Ace + 10-value card) pays',
+      '；庄家也有则平局。分牌后的 21 点只算普通 21，赔 1:1。': '; a push if the dealer has one too. A 21 after splitting is just 21, pays 1:1.',
+      庄家: 'Dealer',
+      '点以下必须要牌，17 点（含软 17）停牌': ' or less must hit; stands on all 17s (including soft 17)',
+      '。庄家 A 或 10 点牌亮牌时会偷看暗牌，有 Blackjack 直接结算。':
+        '. When the dealer shows an Ace or 10, they peek at the hole card; Blackjack ends the round immediately.',
+      '：前两张牌可以，下注翻倍，只再拿 1 张牌；分牌后也可以加倍。':
+        ': allowed on your first two cards; bet doubles and you get exactly 1 more card; also allowed after splitting.',
+      '：两张点数相同（10/J/Q/K 都算 10）可分成两手，最多 4 手；A 分牌后每手只发 1 张牌且不能再分。':
+        ': two cards of equal value (10/J/Q/K all count 10) can be split into up to 4 hands; split Aces get one card each and cannot be re-split.',
+      '保险 Insurance': 'Insurance',
+      '：庄家亮 A 时可买（本金的一半），庄家 Blackjack 赔 2:1。':
+        ': offered when the dealer shows an Ace (half your bet); pays 2:1 if the dealer has Blackjack.',
+      '：第一手牌第一个动作可投降，退回一半本金（庄家有 Blackjack 时不能投降）。':
+        ': as the first action on your first hand you may surrender for half your bet back (not allowed if the dealer has Blackjack).',
+      '。游戏币是虚拟的，仅供娱乐。': '. Coins are virtual, for fun only.',
+      赌场: 'Casino',
+      发布公司消息: 'Post company news',
+      '持有这家公司的股票就能发 ·': 'Anyone holding this stock can post ·',
+      一条: ' per post',
+      你是: 'You are',
+      '：每 3 小时可发': ': every 3 hours you can post',
+      '次（每升一级多 1 次，每家公司分开算）': 'times (+1 per VIP level, counted per company)',
+      已用: 'used',
+      '，还剩': ', remaining',
+      次: ' times',
+      '，下次可发：': ', next available: ',
+      '控股股东：利好 +2%': 'Controlling owner: good +2%',
+      '普通股东：影响减半（利好 +1%': 'Regular holder: half impact (good +1%',
+      '）；持股 51% 以上影响更大': '); 51%+ ownership has a bigger impact',
+      利好消息: 'Good news',
+      '利空 / 丑闻消息': 'Bad news / scandal',
+      发布消息: 'Post news',
+      消息已发布: 'News posted',
+      你需要先持有这家公司的股票才能发布消息: 'You need to hold this stock to post news',
+      小时内最多发布: 'hours you can post at most',
+      '（你是': ' (you are',
+      '，每升一级多1次），请稍后再来': ', +1 per VIP level), please try again later',
+      '消息已发布，股价影响': 'News posted, price impact',
+      '（本时段还可发': ' (remaining this window: ',
+      '次）': ' left)',
+      '比例要在 1% – 100% 之间': 'Percent must be between 1% and 100%',
+      已全部平仓: 'Fully closed',
+      '平仓部分和剩余部分的保证金都不能低于 100，请换个比例或全部平仓':
+        'Closed and remaining margin must each be at least 100; pick another percentage or close fully',
+      '，到账': ', received',
+      '（盈亏': ' (P&L',
+      '有一局还没结束，先继续玩完': 'A round is still in progress, finish it first',
+      没有进行中的牌局: 'No round in progress',
+      请先选择是否买保险: 'Choose insurance or not first',
+      只有前两张牌时才能加倍: 'You can only double on your first two cards',
+      只有第一手牌的第一个动作才能投降: 'You can only surrender as the first action of the first hand',
+      两张牌点数相同才能分牌: 'You can only split two cards of equal value',
+      '最多分成 4 手牌': 'At most 4 hands',
+      'A 分牌后不能再分': 'Split Aces cannot be re-split',
+      无效操作: 'Invalid action',
+      '下注范围 100 – 5,000,000 金币': 'Bet must be 100 – 5,000,000 coins',
     };
     
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
@@ -4123,8 +4432,11 @@
       for (const a of ATTR) {
         const v = e.getAttribute && e.getAttribute(a);
         if (v && CJKRE.test(v)) {
-          e['__zh_' + a] = v;
-          e.setAttribute(a, t2(v));
+          const o = t2(v);
+          if (o !== v) {
+            e['__zh_' + a] = v;
+            e.setAttribute(a, o);
+          }
         }
       }
     }
