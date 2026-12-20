@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh"><head><meta charset="utf-8"><title>股市大亨 v1.07 联网版</title>
+<html lang="zh"><head><meta charset="utf-8"><title>股市大亨 v1.08 联网版</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--ac:#38bdf8;--up:#ef4444;--dn:#22c55e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -51,7 +51,7 @@ const A=()=>me.cash+Object.values(HD).reduce((s,h)=>s+h.qty*px(h.symbol),0)+CT.f
 const dot=n=>{const w=WK.find(x=>x.username==n);return w&&w.rnk<=10?(w.claimed?'🟢':'🔴'):''};
 function msg(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>e.style.display='none',2200)}
 function ap(){const key=me?me.skin:'d';if(ap.k==key)return;ap.k=key;const k=SK[key]||SK.d,n=["--bg","--card","--tx","--ac","--up","--dn"],r=document.documentElement.style;n.forEach((x,i)=>r.setProperty(x,k.v[i]));$('deco').textContent=k.e.repeat(80);$('deco').className=k.f?'fl':''}
-function head(){if(!me){$('hd').innerHTML='';return}$('hd').innerHTML=`<div class=c style="margin:0"><b>${me.username}</b> <button onclick=out() style="float:right;padding:4px 10px;margin:0">退出</button><br>💵 $${f(me.cash)} · 💎 ${me.diamonds}<br>总资产 <b>$${f(A())}</b></div>`}
+function head(){if(!me){$('hd').innerHTML='';return}$('hd').innerHTML=`<div class=c style="margin:0"><b>${me.username}</b> <button onclick=out() style="float:right;padding:4px 10px;margin:0">退出</button><br>💵 $${f(me.cash)} · 💎 ${me.diamonds}<br>总资产 <b>$${f(A())}</b> <button onclick="home(me.username)" style="padding:4px 10px;margin:0 0 0 6px">信息家园</button></div>`}
 // ---------- 数据加载 ----------
 async function ld(){if(!me)return;
 const [a,b,c,w]=await Promise.all([sb.from('profiles').select('*').single(),sb.from('stocks').select('*').order('symbol'),sb.from('holdings').select('*'),sb.from('leaderboard_weekly').select('*').order('rnk').limit(50)]);
@@ -110,7 +110,7 @@ p(){const k=Object.values(HD),mv=k.reduce((s,h)=>s+h.qty*px(h.symbol),0),a=me.ca
 return `<div class=c>总资产 <b>$${f(a)}</b><br>现金 $${f(me.cash)} · 持仓市值 $${f(mv)}<br>总盈亏 <span class="${a>=1e6?'u':'d'}">${f(a-1e6)}（${f((a-1e6)/1e4,2)}%）</span></div><div class="c sc"><table><tr><th>股票<th>数量<th>成本<th>现价<th>盈亏</tr>${k.map(h=>{const p=px(h.symbol),g=(p-h.avg_cost)*h.qty;return `<tr onclick="pick('${h.symbol}')"><td>${h.symbol}<td>${h.qty}<td>${f(h.avg_cost,2)}<td>${f(p,2)}<td class="${g>=0?'u':'d'}">${f(g)}</tr>`}).join('')||'<tr><td>暂无持仓</tr>'}</table></div><button class=bd onclick=clr()>全部清仓</button>`},
 h(){return `<div class="c sc"><table>${HI.map(r=>`<tr><td>${tm(r.created_at)}<td>${r.symbol}<td class="${r.side=='buy'?'u':'d'}">${r.side=='buy'?'买入':'卖出'}<td>${r.qty}@${f(r.price,2)}</tr>`).join('')||'<tr><td>暂无交易</tr>'}</table></div>`},
 b(){const w=bd=='w',L=w?WK:GL,mw=WK.find(x=>x.username==me.username),wr=mw?mw.rnk:0,d=rw(wr),cl=mw&&mw.claimed;
-return `<div class=c><div class=r><button class="${w?'':'on'}" onclick="bd='g';R()">🌍 全球榜</button><button class="${w?'on':''}" onclick="bd='w';R()">📅 每周榜</button></div><table>${L.slice(0,30).map(x=>`<tr class="${x.username==me.username?'on':''}"><td>${x.rnk<4?['🥇','🥈','🥉'][x.rnk-1]:x.rnk}<td>${x.username} ${dot(x.username)}<td>${w?(x.pct>=0?'+':'')+f(x.pct*100,2)+'%<br><span class=m>$'+f(x.total)+'</span>':'$'+f(x.total)}</tr>`).join('')||'<tr><td>暂无数据</tr>'}</table></div><div class=c><b>🎁 每周排名奖励</b><p class=m>周榜第1名💎100 · 第2名💎60 · 第3名💎30 · 4-10名💎10 · 🔴可领取 🟢已领取</p>我的周榜排名：${wr?'第 '+wr+' 名':'暂无'}，可领 💎${d}<br><button onclick=claim() ${cl||!d?'disabled':''}>${cl?'🟢 本周已领取':d?'🔴 领取奖励':'未上榜'}</button><table>${RW.map(r=>`<tr><td>第${r.week}周<td>第${r.rnk}名<td>💎${r.diamonds}<td>${tm(r.created_at)}</tr>`).join('')}</table></div>`},
+return `<div class=c><div class=r><button class="${w?'':'on'}" onclick="bd='g';R()">🌍 全球榜</button><button class="${w?'on':''}" onclick="bd='w';R()">📅 每周榜</button></div><table>${L.slice(0,30).map(x=>`<tr class="${x.username==me.username?'on':''}" onclick="home('${x.username}')"><td>${x.rnk<4?['🥇','🥈','🥉'][x.rnk-1]:x.rnk}<td>${x.username} ${dot(x.username)}<td>${w?(x.pct>=0?'+':'')+f(x.pct*100,2)+'%<br><span class=m>$'+f(x.total)+'</span>':'$'+f(x.total)}</tr>`).join('')||'<tr><td>暂无数据</tr>'}</table></div><div class=c><b>🎁 每周排名奖励</b><p class=m>周榜第1名💎100 · 第2名💎60 · 第3名💎30 · 4-10名💎10 · 🔴可领取 🟢已领取</p>我的周榜排名：${wr?'第 '+wr+' 名':'暂无'}，可领 💎${d}<br><button onclick=claim() ${cl||!d?'disabled':''}>${cl?'🟢 本周已领取':d?'🔴 领取奖励':'未上榜'}</button><table>${RW.map(r=>`<tr><td>第${r.week}周<td>第${r.rnk}名<td>💎${r.diamonds}<td>${tm(r.created_at)}</tr>`).join('')}</table></div>`},
 s(){return `<div class=c><b>💎→💰 兑换金币</b> <span class=m>1💎 = 20,000金币</span><div class=r><input id=ex type=number min=1 placeholder="钻石数"><button onclick=exch()>兑换</button></div></div><div class=g>${Object.entries(SK).map(([k,s])=>{const o=me.skins.includes(k);return `<div class=c><div class=big>${Array.from(s.e)[0]}</div><b>${s.n}</b><br><span class=m>${s.p?'💎'+s.p:'免费'}</span><br>${me.skin==k?'<button disabled>使用中</button>':o?`<button onclick="eq('${k}')">使用</button>`:`<button onclick="buy('${k}')">购买</button>`}</div>`}).join('')}</div>`},
 x(){return `<div class=c><b>💸 转金币</b><input id=to placeholder="对方用户名"><input id=am type=number placeholder="金额"><button onclick=send()>转账</button></div><div class="c sc"><table>${TX.map(r=>{const o=r.from_id==me.id;return `<tr><td>${tm(r.created_at)}<td>${o?'转出':'转入'}<td class="${o?'d':'u'}">${o?'-':'+'}${f(r.amount)}</tr>`}).join('')||'<tr><td>暂无记录</tr>'}</table></div>`}};
 function R(){if(!me){auth();return}const mw=WK.find(x=>x.username==me.username),bad=mw&&mw.rnk<=10&&!mw.claimed?'🔴':'',TB=[['m','行情'],['p','持仓'],['h','历史'],['b','排行'+bad],['s','商城'],['x','转账']],o=document.querySelector('.sc'),st=o?o.scrollTop:0;
@@ -168,7 +168,7 @@ $('app').innerHTML=`<div class=tabs>${TB.map(([k,n])=>`<button class="${k==tab?'
 const n=document.querySelector('.sc');if(n)n.scrollTop=st;if(tab=='m')draw()}
 
 // ===== v1.05：找回密码 / 恢复码 / 删除账号 =====
-function auth(){$('hd').innerHTML='';$('app').innerHTML=`<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.07</h2><input id=un placeholder="用户名（2-12位中英文数字）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><button class=off style="width:100%;margin:6px 0 0" onclick=fp()>忘记密码？</button><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20。注册后会给你一个恢复码，请务必保存。</p></div>`}
+function auth(){$('hd').innerHTML='';$('app').innerHTML=`<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.08</h2><input id=un placeholder="用户名（2-12位中英文数字）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><button class=off style="width:100%;margin:6px 0 0" onclick=fp()>忘记密码？</button><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20。注册后会给你一个恢复码，请务必保存。</p></div>`}
 function fp(){$('app').innerHTML=`<div class=c style="max-width:360px;margin:60px auto"><h2>🔑 找回密码</h2><input id=un placeholder="用户名"><input id=rc placeholder="恢复码（如 A1B2-C3D4-E5F6）"><input id=np type=password placeholder="新密码（至少6位）"><button style="width:100%" onclick=rs()>重置密码</button><button class=off style="width:100%;margin:6px 0 0" onclick=auth()>返回登录</button><p class=m>恢复码在注册时给过你，或登录后在「账号」页生成。连续输错5次会锁定15分钟。</p></div>`}
 async function rs(){const r=await sb.rpc('reset_password',{p_username:$('un').value.trim(),p_code:$('rc').value.trim(),p_new:$('np').value});if(r.error)return msg(r.error.message);msg(r.data);if(/成功/.test(r.data))auth()}
 async function au(reg){const n=$('un').value.trim(),p=$('pw').value;if(!/^[\w\u4e00-\u9fa5]{2,12}$/.test(n)||p.length<6)return msg('用户名2-12位，密码至少6位');
@@ -182,7 +182,7 @@ const r=await sb.rpc('delete_account',{p_password:p});if(r.error)return msg(r.er
 await sb.auth.signOut();me=null;closeT();ap();head();auth();msg('账号已删除')}
 V.u=()=>`<div class=c><b>👤 账号</b><p class=m>用户名：${me.username}</p></div><div class=c><b>🔑 恢复码</b><p class=m>忘记密码时用它重置。重新生成后旧恢复码作废，请保存好。</p><button onclick=mrc()>生成 / 重新生成恢复码</button></div><div class=c><b style="color:var(--up)">⚠️ 删除账号</b><p class=m>永久删除账号及全部资产、持仓、合约和记录，无法恢复。需要输入密码确认。</p><input id=dp type=password placeholder="输入密码确认"><button class=bu style="width:100%" onclick=dacc()>永久删除账号</button></div>`;
 
-// ===== v1.07：音效 / 背景音乐（可上传）/ 自动买卖（止损止盈等）=====
+// ===== v1.08：音效 / 背景音乐（可上传）/ 自动买卖（止损止盈等）=====
 const LS={g(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},s(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let AC=null,GEN=null,MG=0,sfxOn=LS.g('sfx',1),musOn=LS.g('mus',0),vol=LS.g('vol',.6),mvol=LS.g('mvol',.4),msrc=LS.g('msrc','gen'),mfile=null,mfurl='',AR=[],CR={},ARu=null,ARb=0,LQ=null;
 const AU=new Audio();AU.loop=true;
@@ -294,7 +294,7 @@ $('app').innerHTML=`<div class=tabs>${TB.map(([k,n])=>`<button class="${k==tab?'
 const n=document.querySelector('.sc');if(n)n.scrollTop=st;if(tab=='m')draw();if(tab=='t'){arTy();tUpd()}};
 
 
-// ===== v1.07：资产升级（叠加 / 钻石收益 / 3D等距图）=====
+// ===== v1.08：资产升级（叠加 / 钻石收益 / 3D等距图）=====
 let SC=2.8,OX=58,OY=52;
 const I=(x,y,z)=>[OX+(x-y)*.866*SC,OY+(x+y)*.5*SC-z*SC].map(n=>n.toFixed(1)).join(','),
 sh=(c,k)=>'#'+c.slice(1).match(/../g).map(q=>Math.min(255,Math.round(parseInt(q,16)*k)).toString(16).padStart(2,'0')).join(''),
@@ -327,6 +327,41 @@ V.a=()=>{const cf=id=>CAT.find(c=>c.id==id)||{},now=Date.now(),G={};let pc=0,pd=
 MYA.forEach(u=>{const c=cf(u.item_id);(G[u.item_id]=G[u.item_id]||[]).push(u);pc+=u.bought_price*(c.rate||0)*Math.min(72,(now-new Date(u.last_claim))/36e5);pd+=(c.dia_rate||0)/24*Math.min(72,(now-new Date(u.dia_claim||u.last_claim))/36e5)});
 const row=(c,n,rt,btn)=>`<div class=r style="border-top:1px solid #8882;padding:6px 0"><div style="width:76px;flex:none">${art(c)}</div><div style="flex:1"><b>${c.name}</b>${n?' ×'+n:''}<br><span class=m>${rt}</span></div>${btn}</div>`;
 return `<div class=c><b>🏙️ 投资资产</b><p class=m>房产、商铺每天按买入价产生金币收益；汽车折旧，但每天产出钻石。收益最多累积72小时，持有期间一直产生，卖出后停止。同类可重复购买，数量叠加。</p>待领取 <b>$${f(pc)}</b> · 💎${f(pd,1)}<br><button onclick=clm()>领取收益</button></div><div class=c><b>我的资产</b>${Object.entries(G).map(([id,us])=>{const c=cf(+id);return row(c,us.length,`总值 $${f(us.reduce((s,u)=>s+val(u,c),0))} · ${yl(c)}`,`<button onclick="sg(${id})" style="flex:none;padding:4px 8px;margin:0">出售1个</button>`)}).join('')||'<p class=m>暂无</p>'}</div><div class="c sc"><b>购买</b>${CAT.filter(c=>c.active!==false).map(c=>row(c,(G[c.id]||[]).length,`$${f(c.price)} · ${yl(c)}`,`<button onclick="ba(${c.id})" style="flex:none;padding:4px 10px;margin:0">买</button>`)).join('')}</div>`};
+
+
+// ===== v1.08：信息家园（角色 + 资产展示）=====
+document.body.insertAdjacentHTML('beforeend','<div id=hm style="position:fixed;inset:0;z-index:8;background:var(--bg);overflow:auto;display:none;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 30px"></div>');
+let CH={g:'m',sk:'#f2c9a5',hs:0,hc:'#3b2314',ts:0,tc:'#3b82f6',bc:'#334155'};
+function chr(d){const s=d.sk,t=d.tc,b=d.bc,hc=d.hc,L=d.ts==0?12:24;
+let o=`<svg viewBox="0 0 60 100" width="100%"><defs><radialGradient id="hl" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient></defs><ellipse cx="30" cy="95" rx="18" ry="4" fill="#0005"/>`;
+if(d.hs==1)o+=`<rect x="13" y="18" width="34" height="36" rx="12" fill="${hc}"/>`;if(d.hs==3)o+=`<circle cx="30" cy="8" r="7" fill="${hc}"/>`;
+o+=`<rect x="20" y="66" width="8" height="24" rx="3" fill="${b}"/><rect x="32" y="66" width="8" height="24" rx="3" fill="${sh(b,.72)}"/><ellipse cx="24" cy="91" rx="6.5" ry="3" fill="#222"/><ellipse cx="36" cy="91" rx="6.5" ry="3" fill="#222"/>`;
+o+=`<rect x="9" y="42" width="8" height="27" rx="4" fill="${s}"/><rect x="43" y="42" width="8" height="27" rx="4" fill="${sh(s,.82)}"/>`;
+o+=`<rect x="17" y="40" width="26" height="30" rx="8" fill="${t}"/><rect x="31" y="40" width="12" height="30" rx="6" fill="#0003"/>`;
+if(d.ts==2)o+=`<path d="M16 60L44 60L50 84L10 84Z" fill="${t}"/><path d="M30 60L44 60L50 84L30 84Z" fill="#0003"/>`;
+if(d.ts==1)o+=`<rect x="29.3" y="42" width="1.6" height="28" fill="${sh(t,.55)}"/><path d="M24 40L30 47L36 40Z" fill="${sh(t,1.25)}"/>`;
+o+=`<rect x="9" y="42" width="8" height="${L}" rx="4" fill="${t}"/><rect x="43" y="42" width="8" height="${L}" rx="4" fill="${sh(t,.72)}"/>`;
+o+=`<circle cx="30" cy="26" r="15" fill="${s}"/><circle cx="30" cy="26" r="15" fill="url(#hl)"/><circle cx="25" cy="27" r="1.8" fill="#222"/><circle cx="35" cy="27" r="1.8" fill="#222"/><circle cx="21.5" cy="31" r="2" fill="#f66" opacity=".35"/><circle cx="38.5" cy="31" r="2" fill="#f66" opacity=".35"/><path d="M26 33Q30 36 34 33" stroke="#a33" fill="none" stroke-width="1.2"/>`;
+o+=d.hs==2?`<path d="M15 26L16 10L22 17L27 6L32 16L38 6L41 17L45 10L45 26Q40 17 30 17Q20 17 15 26Z" fill="${hc}"/>`:`<path d="M15 27Q15 8 30 8Q45 8 45 27Q40 17 30 17Q20 17 15 27Z" fill="${hc}"/>`;
+return o+'</svg>'}
+const SW=(k,a)=>a.map(c=>`<button onclick="CH.${k}='${c}';cr()" style="background:${c};width:30px;height:30px;padding:0;margin:3px;border:3px solid ${CH[k]==c?'#fff':'transparent'}"></button>`).join(''),
+OP=(k,a)=>`<div class=r>${a.map((n,i)=>`<button class="${CH[k]==i?'on':'off'}" onclick="CH.${k}=${i};cr()">${n}</button>`).join('')}</div>`;
+function cr(){$('hm').innerHTML=`<div class=c><b>创建你的角色</b><div style="width:130px;margin:6px auto">${chr(CH)}</div>
+<div class=m>性别</div><div class=r><button class="${CH.g=='m'?'on':'off'}" onclick="CH.g='m';CH.hs=0;cr()">男</button><button class="${CH.g=='f'?'on':'off'}" onclick="CH.g='f';CH.hs=1;CH.ts=2;cr()">女</button></div>
+<div class=m>发型</div>${OP('hs',['短发','长发','刺猬头','丸子头'])}<div class=m>发色</div>${SW('hc',['#3b2314','#111111','#c9a227','#b5522b','#8e44ad','#2b6cb0'])}
+<div class=m>肤色</div>${SW('sk',['#fde0c8','#f2c9a5','#d9a273','#8d5a3b'])}
+<div class=m>衣服款式</div>${OP('ts',['T恤','外套','连衣裙'])}<div class=m>衣服颜色</div>${SW('tc',['#3b82f6','#ef4444','#22c55e','#f59e0b','#ec4899','#8b5cf6','#f1f5f9','#111827'])}
+<div class=m>裤子颜色</div>${SW('bc',['#334155','#111827','#1e3a8a','#78350f','#e5e7eb','#9d174d'])}
+<button style="width:100%" onclick="svc()">保存角色，进入家园</button></div>`}
+async function svc(){const r=await sb.rpc('save_character',{p_data:CH});if(r.error)return msg(r.error.message);home(me.username)}
+function hx(){$('hm').style.display='none'}
+async function home(n){const m=$('hm');m.style.display='block';m.innerHTML='<div class=c>加载中…</div>';const r=await sb.rpc('get_home',{p_username:n});
+if(r.error||!r.data){m.innerHTML=`<div class=c>${r.error?'读取失败：'+r.error.message+'（请先在 Supabase 运行 homes_v108.sql）':'找不到该玩家'}</div><button class=off onclick=hx()>关闭</button>`;return}
+const d=r.data,mine=n==me.username;if(!d.char&&mine){cr();return}
+const A2=d.assets||[],cnt=A2.reduce((s,a)=>s+a.n,0);
+m.innerHTML=`<div class=r style="margin-bottom:6px"><b class=big style="flex:1">🏡 ${n} 的家园</b><button class=off style="flex:none" onclick=hx()>✕ 关闭</button></div>
+<div class=c style="display:flex;gap:12px;align-items:center;background:linear-gradient(#7ec8ff,#bfe6ff 60%,#8fc26b 60%)"><div style="width:110px;flex:none">${d.char?chr(d.char):'<p class=m>未创建角色</p>'}</div><div style="color:#123"><b class=big>${n}</b><br>资产 ${cnt} 件${mine?'<br><button onclick="CH=Object.assign(CH,'+JSON.stringify(d.char||{}).replace(/"/g,'&quot;')+');cr()" style="padding:5px 10px">修改角色</button>':''}</div></div>
+<div class=g>${A2.map(a=>{const c=CAT.find(x=>x.id==a.item_id);return c?`<div class=c style="padding:6px"><div>${art(c)}</div><b>${c.name}</b>${a.n>1?' ×'+a.n:''}</div>`:''}).join('')||'<div class=c>还没有资产</div>'}</div>`}
 
 (async()=>{ap();const s=(await sb.auth.getSession()).data.session;if(s)start();else auth()})();
 setInterval(ld,3000);
