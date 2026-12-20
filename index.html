@@ -70,7 +70,10 @@ async function au(reg){const n=$('un').value.trim(),p=$('pw').value;if(!/^[\w\u4
 const r=reg?await sb.auth.signUp({email:em(n),password:p,options:{data:{username:n}}}):await sb.auth.signInWithPassword({email:em(n),password:p});
 if(r.error)return msg(/registered/i.test(r.error.message)?'用户名已存在':r.error.message);
 if(!r.data.session)return msg('请先在 Supabase 关闭 Confirm email');start()}
-async function start(){const r=await sb.from('profiles').select('*').single();if(r.error||!r.data)return msg('账号资料未建立，请检查SQL触发器');me=r.data;await sb.rpc('ensure_week');tab='m';await ld();R()}
+async function start(){let r=await sb.from('profiles').select('*').single();
+if(r.error||!r.data){await sb.rpc('ensure_profile');r=await sb.from('profiles').select('*').single()}
+if(r.error||!r.data){await sb.auth.signOut();me=null;auth();return msg('账号资料建立失败：'+(r.error?r.error.message:'无数据')+'（请把这句话截图发给开发者）')}
+me=r.data;await sb.rpc('ensure_week');tab='m';await ld();R()}
 async function out(){await sb.auth.signOut();me=null;closeT();ap();head();auth()}
 // ---------- 操作（全部走服务器函数）----------
 async function rp(fn,args,ok){const r=await sb.rpc(fn,args);if(r.error)return msg(er(r.error));msg(typeof r.data=='number'?ok+' 💎'+r.data:ok);await ld();R()}
