@@ -1,4 +1,4 @@
-// 股市大亨 v1.12 扩展：VIP情报分级新闻 / VIP每日钻石 / 公司控股与大股东权限
+// 股市大亨 v1.13 扩展（含 v1.12）：VIP情报分级新闻 / VIP每日钻石 / 公司控股与大股东权限
 // 使用方法：把本文件和 index.html 放在同一个仓库，并在 index.html 的 </body> 前加一行：
 // <script src="v112.js"></script>
 (function(){
@@ -48,9 +48,75 @@ window.cIss=()=>rp('issue_shares',{p_symbol:csym,p_pct:+$('cis').value},'增发�
 window.cSell=()=>{if(confirm('确定出售公司？将以市价 +15% 的控股溢价卖出你持有的全部股份。'))rp('sell_company',{p_symbol:csym},'公司已出售')};
 // ---- 标签栏加入「公司」----
 R=function(){if(!me){auth();return}const mw=WK.find(x=>x.username==me.username),bad=mw&&mw.rnk<=10&&!mw.claimed?'🔴':'',
-TB=[['v','VIP'],['m','行情'],['n','新闻'],['p','持仓'],['l','合约'],['a','资产'],['c','公司'],['t','自动'],['b','排行'+bad],['h','历史'],['u','账号'],['s','商城'],['k','背包'+gdot()],['x','转账'],['o','设置']],o=document.querySelector('.sc'),st=o?o.scrollTop:0;
+TB=[['v','VIP'],['m','行情'],['n','新闻'],['p','持仓'],['l','合约'],['a','资产'],['c','公司'],['t','自动'],['b','排行'+bad],['h','历史'],['u','账号'],['s','商城'],['k','背包'+gdot()],['x','转账'],['o','设置']],o=document.querySelector('.sc'),st=o?o.scrollTop:0,tb0=document.querySelector('.tabs'),sl=tb0?tb0.scrollLeft:0;
 if(tab=='c'&&hldFor!=csym){hldFor=csym;lh().then(()=>{if(tab=='c')R()})}
 $('app').innerHTML=`<div class=tabs>${TB.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('')}</div>`+V[tab]();
-const n=document.querySelector('.sc');if(n)n.scrollTop=st;if(tab=='m')draw();if(tab=='t'){arTy();tUpd()}};
+const n=document.querySelector('.sc');if(n)n.scrollTop=st;const nt=document.querySelector('.tabs');if(nt)nt.scrollLeft=sl;if(tab=='m')draw();if(tab=='t'){arTy();tUpd()}};
 if(me)R();
+})();
+
+// ===== v1.13：家园皮肤与装扮 / 商城皮肤特效与新价格 / 钻石取整 =====
+(function(){
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nz=v=>v==null?null:v;
+// 商城界面皮肤新价格（钻石），服务器价格在 SQL 里同步修改
+const UP={cny:100,xm:100,tea:150,bg:150,hw:200,bl:300,gh:300};
+Object.keys(UP).forEach(k=>{if(SK[k])SK[k].p=UP[k]});
+Object.assign(SFX_MAP,{buy_home_skin:'buy',set_home:'ok',claim_income_v2:'claim'});
+document.head.insertAdjacentHTML('beforeend',`<style>
+@keyframes fzD{0%{transform:translate(0,-30px) rotate(0)}100%{transform:translate(18px,calc(var(--H,320px) + 30px)) rotate(300deg)}}
+@keyframes fzU{0%{transform:translate(0,calc(var(--H,320px) + 20px))}100%{transform:translate(16px,-40px) rotate(40deg)}}
+@keyframes fzF{0%,100%{transform:translate(0,calc(var(--H,320px) * .6))}25%{transform:translate(26px,calc(var(--H,320px) * .5))}50%{transform:translate(8px,calc(var(--H,320px) * .3))}75%{transform:translate(-20px,calc(var(--H,320px) * .5))}}
+</style>`);
+// ---- 漂浮 emoji ----
+const AN={u:'fzU',d:'fzD',f:'fzF'};
+function fxh(sk,N,fs){if(!sk.em||!sk.em.length)return '';let s='';for(let i=0;i<N;i++){const e=sk.em[i%sk.em.length],l=(i*37+11)%92,t=7+(i*5)%8,dl=-((i*71)%90)/10,sz=(fs||16)+(i*13)%12;s+=`<span style="position:absolute;left:${l}%;top:0;font-size:${sz}px;opacity:.85;animation:${AN[sk.mo]||'fzU'} ${t}s linear infinite;animation-delay:${dl}s">${e}</span>`}return s}
+// 商城界面皮肤：对应主题的漂浮 emoji（春节灯笼上飘、圣诞雪花下落、万圣蝙蝠飘动……）
+const UFX={d:'u',cny:'u',xm:'d',tea:'u',bg:'d',hw:'f',bl:'d',gh:'f'};
+function rfx(){let el=$('fx');if(!el){document.body.insertAdjacentHTML('beforeend','<div id=fx style="position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;--H:100vh"></div>');el=$('fx')}
+const key=me?me.skin:'d',k=SK[key]||SK.d;el.innerHTML=fxh({em:Array.from(k.e).filter(x=>x!=='\uFE0F'&&x.trim()),mo:UFX[key]||'u'},16,22)}
+const ap0=ap;ap=function(){const o=ap.k;ap0();if(ap.k!==o||!$('fx'))rfx()};
+// ---- 钻石收益显示为整数（零头由服务器累积保留）----
+const a0=V.a;
+V.a=()=>{let pd=0;const now=Date.now();MYA.forEach(u=>{const c=CAT.find(x=>x.id==u.item_id)||{};pd+=(c.dia_rate||0)/24*Math.min(72,(now-new Date(u.dia_claim||u.last_claim))/36e5)});
+return a0().replace(/· 💎[\d.,]+<br>/,`· 💎${Math.floor(pd)}<br>`).replace('领取收益</button>','领取收益</button> <span class=m>钻石满1个才发放，零头会继续累积</span>')};
+// ---- 家园背景皮肤 ----
+const HS=[
+{id:'ny',n:'新年',p:300,bg:'linear-gradient(#7f1d1d,#b91c1c 55%,#92400e 55%,#78350f)',em:['🧧','🏮','🎆','🧨','🐉'],mo:'u'},
+{id:'xm',n:'圣诞节',p:300,bg:'linear-gradient(#0b1d3a,#1e3a5f 55%,#e8f1f8 55%,#cfe0ee)',em:['❄️','🎄','🎁','⛄','🔔'],mo:'d'},
+{id:'ea',n:'复活节',p:350,bg:'linear-gradient(#fde7f3,#dbeafe 55%,#86efac 55%,#4ade80)',em:['🐰','🥚','🌷','🐣','🌸'],mo:'f'},
+{id:'tg',n:'感恩节',p:350,bg:'linear-gradient(#fcd9a4,#f59e0b 55%,#b45309 55%,#92400e)',em:['🍂','🦃','🍁','🌽','🥧'],mo:'d'},
+{id:'hw',n:'Halloween',p:400,bg:'linear-gradient(#1a0b2e,#4c1d95 55%,#2b1b3d 55%,#1a1025)',em:['🎃','🦇','👻','🕸️','🕯️'],mo:'f'},
+{id:'mn',n:'豪宅',p:800,bg:'linear-gradient(#e0e7ff,#f5f3ff 55%,#d6d3d1 55%,#a8a29e)',em:['💎','✨','🍾','👑','🥂'],mo:'u'}];
+const HSM={h0:{id:'h0',n:'默认草地',p:0,bg:'linear-gradient(#7ec8ff,#bfe6ff 55%,#8fc26b 55%,#7fae6a)',em:[],mo:'u'}};HS.forEach(h=>HSM[h.id]=h);
+let HC={skin:'h0',owned:[],house:null,shop:null,car:null},HV=null;
+async function lhc(){if(!me)return;const r=await sb.rpc('get_home_cfg',{p_username:me.username});if(r.data)HC=Object.assign({skin:'h0',owned:[],house:null,shop:null,car:null},r.data)}
+const ldB=ld;ld=async function(){await ldB();await lhc()};
+// 商城：家园皮肤
+const s0=V.s;
+V.s=()=>s0()+`<div class=c style="margin-top:10px"><b>🏡 家园背景皮肤</b><p class=m>装饰你的信息家园，来访的玩家也能看到。每款都有对应的漂浮装饰。</p></div><div class=g>${HS.map(h=>{const own=(HC.owned||[]).includes(h.id);return `<div class=c><div style="--H:76px;height:76px;border-radius:10px;position:relative;overflow:hidden;background:${h.bg};margin-bottom:6px">${fxh(h,7,14)}</div><b>${h.n}</b><br><span class=m>💎${h.p}</span><br>${own?(HC.skin==h.id?'<button disabled>使用中</button>':`<button onclick="hsUse('${h.id}')">使用</button>`):`<button onclick="hsBuy('${h.id}')">购买</button>`}</div>`}).join('')}</div>`;
+window.hsBuy=k=>rp('buy_home_skin',{p_skin:k},'购买成功');
+window.hsUse=k=>rp('set_home',{p_skin:k,p_house:nz(HC.house),p_shop:nz(HC.shop),p_car:nz(HC.car)},'已应用');
+// ---- 信息家园：背景皮肤 + 汽车/房子/商铺各装备一件，人物固定在左边 ----
+const home0=home;
+const nb=s=>{let n=0;return s.replace(/<polygon[^>]*\/>/g,m=>++n<=3?'':m)};   // 去掉资产自带的草地底座
+const SLOT={house:'left:33%;bottom:20%;width:36%;z-index:1',shop:'left:66%;bottom:18%;width:31%;z-index:1',car:'left:42%;bottom:2%;width:30%;z-index:3'};
+function sceneH(d,cfg){const sk=HSM[cfg.skin]||HSM.h0;
+return `<div style="--H:280px;position:relative;height:280px;border-radius:16px;overflow:hidden;background:${sk.bg}">${fxh(sk,14,18)}<div style="position:absolute;left:3%;bottom:10px;width:30%;z-index:2">${d.char?chr(d.char):''}</div>${['house','shop','car'].map(k=>{const c=CAT.find(x=>x.id==cfg[k]);return c?`<div style="position:absolute;${SLOT[k]};filter:drop-shadow(0 6px 4px #0005)">${nb(art(c))}</div>`:''}).join('')}</div>`}
+home=async function(n){const m=$('hm');m.style.display='block';m.innerHTML='<div class=c>加载中…</div>';
+const [a,b]=await Promise.all([sb.rpc('get_home',{p_username:n}),sb.rpc('get_home_cfg',{p_username:n})]);
+if(a.error||!a.data)return home0(n);
+const d=a.data,cfg=Object.assign({skin:'h0',owned:[],house:null,shop:null,car:null},b.data||{});
+if(!d.char&&n==me.username){cr();return}
+HV={n,d,cfg};rh()};
+function rh(){const {n,d,cfg}=HV,mine=n==me.username,A2=d.assets||[],cnt=A2.reduce((s,a)=>s+a.n,0),own=['h0'].concat(cfg.owned||[]),
+kinds=[['car','🚗 汽车'],['house','🏠 房子'],['shop','🏪 商铺']],item=a=>CAT.find(x=>x.id==a.item_id);
+$('hm').innerHTML=`<div class=r style="margin-bottom:6px"><b class=big style="flex:1">🏡 ${esc(n)} 的家园</b><button class=off style="flex:none" onclick=hx()>✕ 关闭</button></div>${sceneH(d,cfg)}
+<div class=c style="margin-top:8px"><b>${esc(n)}</b> · 资产 ${cnt} 件${mine?' <button style="padding:5px 10px" onclick="hChar()">修改角色</button>':''}</div>`+
+(mine?`<div class=c><b>🖼️ 家园背景</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${own.map(k=>`<button class="${cfg.skin==k?'on':'off'}" style="margin:0" onclick="hSet({skin:'${k}'})">${(HSM[k]||{n:k}).n}</button>`).join('')}</div><p class=m>想要更多背景？到「商城」用钻石购买家园皮肤。</p></div>
+<div class=c><b>🎨 装扮家园</b><p class=m>点击你的资产放进家园，每种类型放一件；人物固定在左边，资产在中右侧。</p>${kinds.map(([k,t])=>{const items=A2.filter(a=>{const c=item(a);return c&&c.kind==k});return `<div style="margin:8px 0"><b>${t}</b>${cfg[k]?` <button class=off style="padding:3px 8px;margin:0 0 0 6px" onclick="hSet({${k}:null})">卸下</button>`:''}<div style="display:flex;gap:6px;overflow-x:auto;padding:4px 0">${items.map(a=>{const c=item(a);return `<div onclick="hSet({${k}:${a.item_id}})" style="flex:none;width:92px;text-align:center;padding:4px;border-radius:10px;border:2px solid ${cfg[k]==a.item_id?'var(--ac)':'transparent'};background:#8881">${art(c)}<div class=m>${esc(c.name)}${a.n>1?' ×'+a.n:''}</div></div>`}).join('')||'<span class=m>还没有这类资产，去「资产」页购买</span>'}</div></div>`}).join('')}</div>`
+:`<div class=g>${A2.map(a=>{const c=item(a);return c?`<div class=c style="padding:6px">${art(c)}<b>${esc(c.name)}</b>${a.n>1?' ×'+a.n:''}</div>`:''}).join('')||'<div class=c>还没有资产</div>'}</div>`)}
+window.hSet=ch=>{const c=Object.assign({},HV.cfg,ch);return rp('set_home',{p_skin:c.skin||'h0',p_house:nz(c.house),p_shop:nz(c.shop),p_car:nz(c.car)},'已更新').then(()=>home(me.username))};
+window.hChar=()=>{Object.assign(CH,HV.d.char||{});cr()};
+rfx();
 })();
