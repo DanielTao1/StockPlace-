@@ -40,6 +40,9 @@
     tr.on { background: #8883; }
     tr { border-bottom: 1px solid #8882; }
     .sc { max-height: 340px; overflow: auto; }
+    .hv { font-size: 34px; font-weight: 800; letter-spacing: -1px; line-height: 1.1; }
+    .hvs { font-size: 34px; font-weight: 800; margin-right: 1px; }
+    .hvd { font-size: 20px; opacity: .6; }
     .u { color: var(--up); } .d { color: var(--dn); }
     .big { font-size: 22px; font-weight: 700; }
     .m { opacity: .7; font-size: 12px; }
@@ -349,15 +352,124 @@
       $('fx').innerHTML = fxh({ em: Array.from(k.e).filter((x) => x !== '\uFE0F' && x.trim()), mo: UFX[key] || 'u' }, 16, 22);
     }
     
+    /* ---------- 个人总资产（类似 Robinhood 的顶部卡片）---------- */
+    const AHR = [
+      [1, '1天', '过去1天'],
+      [7, '1周', '过去1周'],
+      [30, '1月', '过去1月'],
+      [90, '3月', '过去3月'],
+      [365, '1年', '过去1年'],
+    ];
+    let ahd = LS.g('ahd', 1),
+      AH = {},
+      AHS = null;
+    async function lah(force) {
+      if (!me) return;
+      const d = ahd,
+        c = AH[d];
+      if (!force && c && Date.now() - c.at < 45000) return;
+      if (!lah.snap) {
+        lah.snap = 1;
+        await sb.rpc('snap_me');
+      }
+      const r = await sb.rpc('my_asset_history', { p_days: d });
+      if (r.error || !r.data) {
+        AH[d] = { at: Date.now(), base: null, pts: [] };
+        return;
+      }
+      AH[d] = { at: Date.now(), base: r.data.base == null ? null : +r.data.base, pts: r.data.pts || [] };
+    }
+    function ahSet(d) {
+      ahd = d;
+      LS.s('ahd', d);
+      AHS = null;
+      head.last = null;
+      head.shell = null;
+      head();
+      lah(true).then(() => head());
+    }
+    /** 当前区间的数据点（含实时最新点）与基准值 */
+    function ahData() {
+      const c = AH[ahd] || { pts: [], base: null },
+        now = A();
+      const pts = c.pts.map((p) => [+p[0], +p[1]]);
+      pts.push([Date.now() / 1000, now]);
+      const base = c.base != null ? c.base : pts.length > 1 ? pts[0][1] : now;
+      return { pts, base };
+    }
+    function ahBig(v) {
+      const [i, dec] = f(v, 2).split('.');
+      return `<span class=hvs>$</span>${i}<span class=hvd>.${dec || '00'}</span>`;
+    }
+    function ahDelta(v, base, lab) {
+      const a = v - base,
+        p = base ? (a / base) * 100 : 0,
+        up = a >= 0;
+      return `<b class="${up ? 'u' : 'd'}">${up ? '▲' : '▼'} ${up ? '+' : '−'}$${f(Math.abs(a), 2)} (${up ? '+' : '−'}${f(Math.abs(p), 2)}%)</b> <span class=m>${lab}</span>`;
+    }
+    function ahSvg(pts, base) {
+      const W = 300,
+        H = 64;
+      if (pts.length < 2) return `<line x1=0 y1=${H / 2} x2=${W} y2=${H / 2} stroke="#8886" stroke-dasharray="3 4"/>`;
+      const vs = pts.map((p) => p[1]).concat(base),
+        mx = Math.max(...vs),
+        mn = Math.min(...vs),
+        rg = mx - mn || 1;
+      const t0 = pts[0][0],
+        t1 = pts[pts.length - 1][0] || t0 + 1,
+        X = (t) => ((t - t0) / (t1 - t0 || 1)) * W,
+        Y = (v) => 4 + (1 - (v - mn) / rg) * (H - 8);
+      const ln = pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' '),
+        up = pts[pts.length - 1][1] >= base,
+        col = up ? 'var(--up)' : 'var(--dn)';
+      return `<line x1=0 y1=${Y(base).toFixed(1)} x2=${W} y2=${Y(base).toFixed(1)} stroke="#8887" stroke-dasharray="2 4" stroke-width=1 vector-effect="non-scaling-stroke"/><path d="${ln} L${W} ${H} L0 ${H} Z" fill="${col}" opacity=".13"/><path d="${ln}" fill="none" stroke="${col}" stroke-width=2 stroke-linejoin=round vector-effect="non-scaling-stroke"/>`;
+    }
+    function ahMove(e) {
+      const sv = $('hsv');
+      if (!sv) return;
+      const D = ahData(),
+        r = sv.getBoundingClientRect(),
+        x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      if (D.pts.length < 2) return;
+      const t0 = D.pts[0][0],
+        t1 = D.pts[D.pts.length - 1][0],
+        t = t0 + x * (t1 - t0);
+      let b = D.pts[0];
+      for (const p of D.pts) if (Math.abs(p[0] - t) < Math.abs(b[0] - t)) b = p;
+      AHS = b;
+      $('hv').innerHTML = ahBig(b[1]);
+      $('hdl').innerHTML = ahDelta(b[1], D.base, tm(b[0] * 1000));
+    }
+    function ahEnd() {
+      AHS = null;
+      head();
+    }
     function head() {
       lgbShow(!me);
-      const h = !me
-        ? ''
-        : `<div class=c style="margin:0"><div onclick="go('v')" style="float:left;margin:0 10px 0 0">${vipb(vlv(), 56)}</div><b>${esc(me.username)}</b> <button onclick=out() class=sm style="float:right;padding:4px 10px">退出</button><button onclick="setLang()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🌐 ${LANG == 'en' ? '中文' : 'EN'}</button><button onclick="codeBox()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🎁 礼包码</button><br>💵 $${f(me.cash)} · 💎 ${f(me.diamonds)}<br>总资产 <b>$${f(A())}</b> <button onclick="home(me.username)" class=sm style="padding:4px 10px;margin-left:6px">信息家园</button></div>`;
-      if (head.last !== h) {
-        head.last = h;
-        $('hd').innerHTML = h;
+      if (!me) {
+        head.shell = null;
+        $('hd').innerHTML = '';
+        return;
       }
+      const lab = (AHR.find((r) => r[0] == ahd) || AHR[0])[2];
+      const shell = `<div class=c style="margin:0"><div onclick="go('v')" style="float:left;margin:0 10px 0 0">${vipb(vlv(), 44)}</div><b>${esc(me.username)}</b> <button onclick=out() class=sm style="float:right;padding:4px 10px">退出</button><button onclick="setLang()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🌐 ${LANG == 'en' ? '中文' : 'EN'}</button><button onclick="codeBox()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🎁 礼包码</button>
+    <div style="clear:both"></div><div class=m style="margin-top:4px">总资产</div><div id=hv class=hv></div><div id=hdl></div>
+    <svg id=hsv viewBox="0 0 300 64" preserveAspectRatio="none" style="width:100%;height:64px;display:block;margin:4px 0;touch-action:pan-y" onpointerdown="ahMove(event)" onpointermove="ahMove(event)" onpointerup="ahEnd()" onpointerleave="ahEnd()" onpointercancel="ahEnd()"></svg>
+    <div class=r style="margin:0">${AHR.map((r) => `<button class="${r[0] == ahd ? 'on' : 'off'}" style="padding:5px 0;margin:0;font-size:13px" onclick="ahSet(${r[0]})">${r[1]}</button>`).join('')}</div>
+    <div style="margin-top:6px">💵 $${f(me.cash)} · 💎 ${f(me.diamonds)} <button onclick="home(me.username)" class=sm style="padding:4px 10px;margin-left:6px">信息家园</button></div></div>`;
+      if (head.shell !== shell) {
+        head.shell = shell;
+        $('hd').innerHTML = shell;
+        head.last = null;
+      }
+      if (AHS) return;
+      const D = ahData(),
+        dyn = ahBig(A()) + '|' + ahDelta(A(), D.base, lab) + '|' + ahSvg(D.pts, D.base);
+      if (head.last === dyn) return;
+      head.last = dyn;
+      $('hv').innerHTML = ahBig(A());
+      $('hdl').innerHTML = ahDelta(A(), D.base, lab);
+      $('hsv').innerHTML = ahSvg(D.pts, D.base);
     }
     
     /* ---------- 5. 账号 ---------- */
@@ -586,6 +698,7 @@
         lf(),
         lvi(),
         lpk(),
+        lah(),
       ];
       if (!CAT.length || due('cat', 300000, full)) {
         jobs.push(
@@ -716,7 +829,6 @@
       CD = [];
       delete LD.at['candle:' + s + ':' + tf];
       await ld();
-      openT();
     }
     function stf(i) {
       tf = i;
@@ -3907,6 +4019,16 @@
       选一张你的碎片来交换: 'Choose one of your fragments to swap',
       同等级: 'same-tier',
       交换: 'swap',
+      过去1天: 'Past day',
+      过去1周: 'Past week',
+      过去1月: 'Past month',
+      过去3月: 'Past 3 months',
+      过去1年: 'Past year',
+      '1天': '1D',
+      '1周': '1W',
+      '1月': '1M',
+      '3月': '3M',
+      '1年': '1Y',
       不能在持仓里直接卖出: 'Cannot sell directly from holdings',
       不能购买自己的挂单: 'You cannot buy your own listing',
       不能买自己的: 'cannot buy your own',
