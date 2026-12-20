@@ -2,7 +2,7 @@
 <html lang="zh">
 <head>
   <meta charset="utf-8">
-  <title>股市大亨 v1.15</title>
+  <title>股市大亨 v1.16</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <style>
     :root {
@@ -94,6 +94,7 @@
 <body>
   <div id="deco"></div>
   <div id="fx"></div>
+  <button id="lgb" onclick="setLang()" style="display:none;position:fixed;top:8px;right:8px;z-index:60;padding:6px 12px;border-radius:16px">EN</button>
   <div id="hd"></div>
   <div id="app"></div>
   <div id="tm" class="layer"></div>
@@ -105,7 +106,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script>
     /* ============================================================================
-     * 股市大亨 v1.15
+     * 股市大亨 v1.16
      * 结构：1 配置与工具  2 皮肤  3 状态  4 提示/弹窗  5 账号  6 数据加载（分级刷新）
      *       7 行情与K线  8 交易面板  9 页面  10 资产与碎片  11 背包/VIP  12 公司
      *       13 交易所  14 家园  15 自动买卖  16 音效与音乐  17 启动
@@ -120,7 +121,7 @@
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     
     // 股票表只开放这些字段（走势字段 drift / fair 已对玩家隐藏）
-    const STOCK_COLS = 'symbol,name,price,base,total_shares,orig_name,day_open,day_open_date';
+    const STOCK_COLS = 'symbol,name,price,base,total_shares,orig_name,day_open,day_open_date,name_en,sector';
     
     const $ = (id) => document.getElementById(id);
     const f = (n, d = 0) => (+n).toLocaleString('zh', { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -156,6 +157,8 @@
         }
       },
     };
+    
+    let LANG = LS.g('lang', 'zh');
     
     /* ---------- 2. 界面皮肤（价格单位：钻石，服务器端价格需一致）---------- */
     const SK = {
@@ -197,7 +200,7 @@
       EXR = []; // 交易所
     let HC = { skin: 'h0', owned: [], house: null, shop: null, car: null },
       HV = null; // 家园
-    let sel = 'S01',
+    let sel = '',
       tab = 'm',
       bd = 'g',
       tmode = 1,
@@ -205,9 +208,9 @@
       tf = 0,
       lv = 10,
       cm = 0,
-      csym = 'S01',
+      csym = '',
       hldFor = '';
-    let exT = 'b',
+    let exT = 'd',
       exF = 'all',
       exBusy = false,
       exB = null,
@@ -324,9 +327,10 @@
     }
     
     function head() {
+      lgbShow(!me);
       const h = !me
         ? ''
-        : `<div class=c style="margin:0"><div onclick="go('v')" style="float:left;margin:0 10px 0 0">${vipb(vlv(), 56)}</div><b>${esc(me.username)}</b> <button onclick=out() class=sm style="float:right;padding:4px 10px">退出</button><br>💵 $${f(me.cash)} · 💎 ${f(me.diamonds)}<br>总资产 <b>$${f(A())}</b> <button onclick="home(me.username)" class=sm style="padding:4px 10px;margin-left:6px">信息家园</button></div>`;
+        : `<div class=c style="margin:0"><div onclick="go('v')" style="float:left;margin:0 10px 0 0">${vipb(vlv(), 56)}</div><b>${esc(me.username)}</b> <button onclick=out() class=sm style="float:right;padding:4px 10px">退出</button><button onclick="setLang()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🌐 ${LANG == 'en' ? '中文' : 'EN'}</button><button onclick="codeBox()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🎁 礼包码</button><br>💵 $${f(me.cash)} · 💎 ${f(me.diamonds)}<br>总资产 <b>$${f(A())}</b> <button onclick="home(me.username)" class=sm style="padding:4px 10px;margin-left:6px">信息家园</button></div>`;
       if (head.last !== h) {
         head.last = h;
         $('hd').innerHTML = h;
@@ -335,10 +339,11 @@
     
     /* ---------- 5. 账号 ---------- */
     function auth() {
+      lgbShow(1);
       $('hd').innerHTML = '';
       head.last = '';
       $('app').innerHTML =
-        `<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.15</h2><input id=un placeholder="用户名（2-12位中英文数字）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><button class="off wide" style="margin:6px 0 0" onclick=fp()>忘记密码？</button><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20。注册后会给你一个恢复码，请务必保存。</p></div>`;
+        `<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.16</h2><input id=un placeholder="用户名（2-12位中英文数字）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><button class="off wide" style="margin:6px 0 0" onclick=fp()>忘记密码？</button><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20。注册后会给你一个恢复码，请务必保存。</p></div>`;
     }
     function fp() {
       $('app').innerHTML =
@@ -482,7 +487,10 @@
           : sb.from('news').select('*').gt('id', lastNews).order('id', { ascending: false }),
         wantCandles ? sb.rpc('get_candles', { p_symbol: sel, p_bucket: T[1], p_n: T[2] }) : Promise.resolve(null),
       ]);
-      if (ok(b)) ST = b.data;
+      if (ok(b)) {
+        ST = b.data;
+        stNames();
+      }
       if (k && k.data)
         CD = k.data
           .slice()
@@ -554,6 +562,7 @@
           }),
         lf(),
         lvi(),
+        lpk(),
       ];
       if (!CAT.length || due('cat', 300000, full)) {
         jobs.push(
@@ -806,11 +815,14 @@
       let info = `${tmode ? '可买' : '可卖'} ${f(mxq())} 股 · 金额 $${f(tq * p, 2)}`;
       if (tq > 0 && S.total_shares)
         info += ` · 预计推动股价 ${tmode ? '+' : '−'}${f(Math.min(0.08, (2 * tq) / (S.total_shares * 0.7)) * 100, 2)}%`;
+      const ctl = !tmode && isCtl(sel);
+      if (ctl) info = '👑 你是控股股东，不能在这里直接卖出。请到「公司」页出售公司（或强制出售）。';
       $('tinfo').textContent = info;
       $('tb').className = tmode ? 'bu' : 'off';
       $('ts').className = tmode ? 'off' : 'bd';
       $('tgo').className = 'wide ' + (tmode ? 'bu' : 'bd');
       $('tgo').textContent = '确认' + (tmode ? '买入' : '卖出');
+      $('tgo').disabled = ctl;
     }
     
     /* ---------- 通用操作：全部走服务器函数 ---------- */
@@ -837,6 +849,10 @@
       buyback: 'buy',
       issue_shares: 'sell',
       sell_company: 'claim',
+      redeem_code: 'claim',
+      open_pack: 'claim',
+      shop_daily_buy: 'buy',
+      force_sell_company: 'claim',
       buy_home_skin: 'buy',
       set_home: 'ok',
       ex_list: 'sell',
@@ -1444,10 +1460,10 @@
       const fams = (FT && FT.fams) || [],
         v = +me.vip || 0;
       if (!fams.length)
-        return `<div class=c><b>🧩 碎片产出</b><p class=m>拥有房子、商铺、汽车后，每个等级每分钟都有机会掉落碎片（概率 30% + VIP×6%，最高 90%）。买一件资产就会开始产出！</p></div>`;
+        return `<div class=c><b>🧩 碎片产出</b><p class=m>拥有房子、商铺、汽车后，每个等级每5分钟判定一次，拥有几件该等级资产就判定几次（概率 30% + VIP×6%，最高 90%）。买一件资产就会开始产出！</p></div>`;
       const tot = fams.reduce((s, a) => s + a.pending.reduce((x, y) => x + y, 0), 0);
-      return `<div class=c><b>🧩 碎片产出</b> <span class=m>每分钟掉落率 <b>${f((FT.p || 0.3) * 100, 0)}%</b>（30% + VIP${v}×6%，最高 90%）</span>
-    <p class=m>每个等级的资产各自掷骰，掉落的碎片先放在这里，<b>手动领取</b>后进入背包，集齐 1-3 号就能合成。</p>
+      return `<div class=c><b>🧩 碎片产出</b> <span class=m>每次掉落率 <b>${f((FT.p || 0.3) * 100, 0)}%</b>（30% + VIP${v}×6%，最高 90%）</span>
+    <p class=m>每件资产每5分钟各掷一次骰，一次可能掉多张。掉落的碎片先放在这里，<b>手动领取</b>后进入背包，集齐 1-3 号就能合成。</p>
     ${tot ? `<button class="bu wide" onclick="claimFr()">🎁 全部领取（${tot} 张）</button>` : ''}
     ${fams
       .map((a) => {
@@ -1504,10 +1520,26 @@
       if (FT)
         document.querySelectorAll('[data-cd]').forEach((e) => {
           const a = (FT.fams || []).find((x) => x.fam == e.dataset.cd);
-          if (a) e.textContent = mmss((((a.next_in - (Date.now() - FTat) / 1000) % 60) + 60) % 60);
+          if (a)
+            e.textContent = mmss(
+              (((a.next_in - (Date.now() - FTat) / 1000) % ((FT && FT.step) || 300)) + ((FT && FT.step) || 300)) % ((FT && FT.step) || 300),
+            );
         });
     }
-    setInterval(tickUI, 1000);
+    setInterval(() => {
+      tickUI();
+      document.querySelectorAll('[data-cd3]').forEach((e) => {
+        const l = own72(csym);
+        e.textContent = hms(l);
+        if (l <= 0 && !tickUI.r3) {
+          tickUI.r3 = 1;
+          R(true);
+          setTimeout(() => (tickUI.r3 = 0), 3000);
+        }
+      });
+      const sc = $('sdcd');
+      if (sc && SD) sc.textContent = hms(SD.next_in - (Date.now() - SDat) / 1000);
+    }, 1000);
     
     /* ---------- 11. 背包（礼物 + 碎片合成）---------- */
     let GN = new Set(),
@@ -1574,7 +1606,7 @@
                 .join('')}</div>`,
           )
           .join('');
-      return gifts + synth;
+      return packBag() + gifts + synth;
     };
     
     /* ---------- VIP ---------- */
@@ -1650,7 +1682,7 @@
     <b>📢 发布公司公告</b> <span class=m>$50,000 · 3小时一次 · 利好 +2%~+6%，丑闻 −3%~−8%</span><select id=cnt><option value=good>🟢 利好公告</option><option value=bad>🔴 丑闻 / 利空公告</option></select><input id=cnh maxlength=30 placeholder="标题（4-30字）"><input id=cnb maxlength=120 placeholder="内容（10-120字）"><button style="width:100%" onclick=cNews()>发布公告</button>
     <b>💹 回购股份（推高股价）</b> <span class=m>用自己的钱买入流通股，最多推高5% · 1小时一次</span><input id=cba type=number placeholder="回购金额（至少 $10,000）"><button class=bu style="width:100%" onclick=cBuy()>回购</button>
     <b>📉 增发新股（套现，股价下跌）</b> <span class=m>按95%市价发行，每增发1%股价约 −0.8%；持股比例被稀释，可能失去控股</span><select id=cis><option value=1>1%</option><option value=2>2%</option><option value=3>3%</option><option value=4>4%</option><option value=5>5%</option></select><button class=bd style="width:100%" onclick=cIss()>增发</button>
-    <b>🤝 出售公司</b> <span class=m>以市价 +15% 的控股溢价卖出你的全部股份</span><button class=bd style="width:100%" onclick=cSell()>出售公司</button></div>`;
+    <b>🤝 出售公司</b> <span class=m>以市价 +3% 卖出你的全部股份。需持股满72小时。</span>${sellPanel()}</div>`;
     V.c = () => {
       const S = ST.find((a) => a.symbol == csym) || { name: '', price: 0 },
         C = CI[csym] || {},
@@ -1690,7 +1722,29 @@
     cBuy = () => rp('buyback', { p_symbol: csym, p_amount: Math.floor(+$('cba').value) }, '回购完成');
     cIss = () => rp('issue_shares', { p_symbol: csym, p_pct: +$('cis').value }, '增发完成');
     cSell = () => {
-      if (confirm('确定出售公司？将以市价 +15% 的控股溢价卖出你持有的全部股份。')) rp('sell_company', { p_symbol: csym }, '公司已出售');
+      if (confirm('确定出售公司？将以市价 +3% 卖出你持有的全部股份。')) rp('sell_company', { p_symbol: csym }, '公司已出售');
+    };
+    cForce = () => {
+      if (confirm('强制出售：以低于市价 1% 的价格立刻卖出全部股份（不用等72小时）。确定吗？'))
+        rp('force_sell_company', { p_symbol: csym }, '已强制出售');
+    };
+    const own72 = (sym) => {
+      const C = CI[sym] || {};
+      if (!C.my_since) return 0;
+      return Math.max(0, 72 * 3600 - (Date.now() - new Date(C.my_since).getTime()) / 1000);
+    };
+    const sellPanel = () => {
+      const left = own72(csym);
+      return `${left > 0 ? `<p class=m>⏳ 冷却中，还需 <b data-cd3="1">${hms(left)}</b> 才能按市价+3%出售</p>` : '<p class=u>✅ 已满72小时，可以出售</p>'}<button class="bd" style="width:100%" ${left > 0 ? 'disabled' : ''} onclick=cSell()>出售公司（市价 +3%）</button><button class="off" style="width:100%" onclick=cForce()>⚡ 强制出售（市价 −1%，不用等）</button>`;
+    };
+    const hms = (s) => {
+      s = Math.max(0, Math.ceil(s));
+      return Math.floor(s / 3600) + ':' + String(Math.floor((s % 3600) / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    };
+    const isCtl = (sym) => {
+      const h = HD[sym],
+        S = ST.find((a) => a.symbol == sym);
+      return !!(h && S && S.total_shares && h.qty >= S.total_shares * 0.51);
     };
     
     /* ---------- 13. 交易所 ---------- */
@@ -1707,6 +1761,7 @@
       if (!a.error) EXO = a.data || [];
       if (!b.error) EXM = b.data || [];
       if (!c.error) EXR = c.data || [];
+      if (exT == 'd') await lsd();
     }
     async function exCall(fn, args, ok) {
       if (exBusy) return false;
@@ -1722,6 +1777,7 @@
     exTab = (t) => {
       exT = t;
       R();
+      if (t == 'd') lsd().then(() => R(true));
     };
     exFil = (f2) => {
       exF = f2;
@@ -1818,13 +1874,16 @@
     }
     V.e = () => {
       const sub = [
+        ['d', '🛍️ 官方补货'],
         ['b', '🛒 市场'],
         ['s', '🏷️ 我要卖'],
         ['m', '📋 我的挂单'],
         ['r', '🧾 成交'],
       ];
       let body = '';
-      if (exT == 'b') {
+      if (exT == 'd') {
+        body = shopDaily();
+      } else if (exT == 'b') {
         const fl2 = [
             ['all', '全部'],
             ['frag', '🧩碎片'],
@@ -2575,7 +2634,7 @@
     });
     mbU();
     V.o =
-      () => `<div class=c><b>🔊 音效</b> <span class=m>买入/卖出/兑换/奖励/新闻/爆仓/自动单</span><div class=r><button class="${sfxOn ? 'on' : 'off'}" onclick=tgS()>${sfxOn ? '音效：开' : '音效：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${vol}" oninput="vol=+this.value;LS.s('vol',vol)" style="padding:0"><div class=r><button class=off onclick="sfx('buy',1)">买入</button><button class=off onclick="sfx('sell',1)">卖出</button><button class=off onclick="sfx('ex',1)">兑换</button><button class=off onclick="sfx('claim',1)">奖励</button><button class=off onclick="sfx('drop',1)">碎片</button></div></div>
+      () => `<div class=c><b>🌐 语言</b><div class=r><button class="${LANG == 'zh' ? 'on' : 'off'}" onclick="setLang('zh')">中文</button><button class="${LANG == 'en' ? 'on' : 'off'}" onclick="setLang('en')">English</button></div></div>${resetCard()}<div class=c><b>🔊 音效</b> <span class=m>买入/卖出/兑换/奖励/新闻/爆仓/自动单</span><div class=r><button class="${sfxOn ? 'on' : 'off'}" onclick=tgS()>${sfxOn ? '音效：开' : '音效：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${vol}" oninput="vol=+this.value;LS.s('vol',vol)" style="padding:0"><div class=r><button class=off onclick="sfx('buy',1)">买入</button><button class=off onclick="sfx('sell',1)">卖出</button><button class=off onclick="sfx('ex',1)">兑换</button><button class=off onclick="sfx('claim',1)">奖励</button><button class=off onclick="sfx('drop',1)">碎片</button></div></div>
     <div class=c><b>🎵 背景音乐</b><div class=r><button class="${musOn ? 'on' : 'off'}" onclick=tgM()>${musOn ? '音乐：开' : '音乐：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${mvol}" oninput="mvol=+this.value;LS.s('mvol',mvol);AU.volume=mvol;if(GEN)GEN.mg.gain.value=.35*mvol" style="padding:0"><div class=r><button class="${msrc == 'gen' ? 'on' : 'off'}" onclick="smu('gen')">内置轻音乐</button><button class="${msrc == 'file' ? 'on' : 'off'}" onclick="smu('file')">我的音乐</button></div><p class=m>当前：${msrc == 'file' && mfile ? mfile.name : '内置轻音乐'}</p><label style="display:block;text-align:center;padding:9px 12px;border-radius:8px;background:var(--ac);color:#fff;font-weight:600;margin:4px 0">📁 上传我的音乐（mp3/m4a/wav/flac，≤300MB）<input id=mf type=file accept="audio/*,.mp3,.m4a,.wav,.flac,.aac,.ogg" onchange="upM(this)" style="display:none"></label><p class=m>上传的音乐只保存在这台设备的浏览器里，不会上传到服务器；换设备需重新上传。</p></div>`;
     
     /* VIP 页：每日福利 + 等级/物品 + 福利一览 */
@@ -2590,6 +2649,1261 @@
         `<div class=c><b>📋 VIP福利一览</b><p class=m>情报 = 提前知道哪些公司未来会涨跌以及持续多久（途中可能有反弹）。等级越高，能看到的持续时间越长、公司越多。SVIP1 额外有独家新闻（仅SVIP可见）；<b>碎片掉落率 = 30% + VIP×6%，SVIP1 最高 90%</b>。VIP0 只能看到持续约30分钟的新闻。</p><table><tr><th>等级<th>每日钻石<th>情报时长≤<th>公司数<th>碎片率</tr>${DAY.map((x, i) => `<tr class="${i == l ? 'on' : ''}"><td>${vn(i)}<td>${x ? '💎' + f(x) : '—'}<td>${i ? fmt(MAXM[i]) : '35分钟'}<td>${i ? TIPN[i] : '—'}<td>${30 + i * 6}%</tr>`).join('')}</table></div>`
       );
     };
+    
+    /* ---------- 16. v1.16：礼包码 / 官方补货 / 重置账号 / 股票名称 ---------- */
+    /** 股票名称：英文模式下，没被玩家改过名的公司显示英文名；同时保证选中的股票存在 */
+    function stNames() {
+      if (!stNames.z && ST.length) {
+        stNames.z = 1;
+        setTimeout(() => {
+          stZ();
+        }, 0);
+      }
+      ST.forEach((x) => {
+        if (x.zh === undefined) x.zh = x.name;
+        x.name = LANG == 'en' && x.name_en && x.zh == x.orig_name ? x.name_en : x.zh;
+      });
+      if (ST.length) {
+        if (!ST.some((x) => x.symbol == sel)) sel = ST[0].symbol;
+        if (!ST.some((x) => x.symbol == csym)) csym = ST[0].symbol;
+      }
+    }
+    
+    /* ---- 礼包 ---- */
+    let PK = [];
+    async function lpk() {
+      const r = await sb.rpc('list_packs');
+      if (!r.error && Array.isArray(r.data)) PK = r.data;
+    }
+    /** 可爱的 3D 礼物盒（等距风格，纯 SVG） */
+    function giftBox(sz, open) {
+      sz = sz || 96;
+      return `<svg class=gbox width=${sz} height=${sz} viewBox="0 0 120 120" style="overflow:visible">
+    <ellipse cx=60 cy=110 rx=38 ry=7 fill="#0004"/>
+    <polygon points="60,52 100,38 100,84 60,100" fill="#d6336c"/><polygon points="60,52 20,38 20,84 60,100" fill="#f06595"/>
+    <polygon points="60,52 100,38 60,24 20,38" fill="#ffa8c5"/>
+    <polygon points="52,50 68,50 68,100 52,100" fill="#ffd43b" opacity=".95"/>
+    <polygon points="60,24 100,38 92,41 60,29 28,41 20,38" fill="#e64980"/>
+    <polygon points="20,38 60,52 60,48 22,34" fill="#ffd43b"/><polygon points="100,38 60,52 60,48 98,34" fill="#fcc419"/>
+    <g transform="translate(60 26)${open ? ' rotate(-18)' : ''}"><ellipse cx=-14 cy=-6 rx=14 ry=9 fill="#fcc419" transform="rotate(-24 -14 -6)"/><ellipse cx=14 cy=-6 rx=14 ry=9 fill="#ffd43b" transform="rotate(24 14 -6)"/><circle cy=-2 r=6 fill="#f59f00"/></g>
+    <circle cx=44 cy=70 r=2.2 fill="#fff" opacity=".9"/><circle cx=76 cy=64 r=2.2 fill="#fff" opacity=".9"/>
+    <circle cx=48 cy=79 r=2 fill="#111"/><circle cx=60 cy=83 r=0 fill="#111"/>
+    <path d="M44 85q4 4 8 0" stroke="#111" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
+    }
+    const packInfo = (g) =>
+      `${g.gold ? '💰 $' + f(g.gold) + ' ' : ''}${g.diamonds ? '💎 ' + f(g.diamonds) + ' ' : ''}${(g.frags || []).length ? '🧩 ' + g.frags.map((x) => fl(x.fam) + x.no + '号×' + x.n).join('、') : ''}`;
+    function codeBox() {
+      lpk().then(() => {
+        if ($('md').querySelector('#pcode')) codeBox.draw();
+      });
+      codeBox.draw();
+    }
+    codeBox.draw = function () {
+      const st = {
+        new: '<span class=m>未兑换</span>',
+        redeemed: '<b class=u>已兑换，去背包打开</b>',
+        opened: '<span class=m>✅ 已领取</span>',
+      };
+      modal(`<div class=sheet style="max-width:400px;max-height:88vh;overflow:auto"><div class=r><b style="flex:1;font-size:17px">🎁 礼包码</b><button onclick=modalX() style="flex:none;background:#8886">✕</button></div>
+    <div class=r><input id=pcode placeholder="输入礼包码，例如 welcome!" autocapitalize=off autocorrect=off value="${esc(codeBox.v || '')}" oninput="codeBox.v=this.value"><button class=bu style="flex:none" onclick=doRedeem()>兑换</button></div>
+    <p class=m>兑换后礼包会放进「背包」，在背包里点「打开」才会领取里面的奖励。每个礼包码每个账号只能兑换一次。</p>
+    <b>全部礼包</b>${PK.map((g) => `<div class=c style="margin:6px 0"><div class=r><div style="flex:none">${giftBox(52)}</div><div style="flex:1"><b>${esc(LANG == 'en' && g.name_en ? g.name_en : g.name)}</b><br><span class=m>礼包码：<b>${esc(g.code)}</b></span><br><span class=m>${packInfo(g)}</span><br>${st[g.status] || ''}</div></div>${g.status == 'new' ? `<button style="width:100%" onclick="codeBox.v='${esc(g.code)}';doRedeem()">兑换这个礼包</button>` : g.status == 'redeemed' ? `<button class=bu style="width:100%" onclick="modalX();go('k')">去背包打开</button>` : ''}</div>`).join('') || '<p class=m>加载中…</p>'}</div>`);
+    };
+    async function doRedeem() {
+      const v = ($('pcode') || {}).value || codeBox.v || '';
+      if (!v.trim()) {
+        sfx('err');
+        return msg('请输入礼包码');
+      }
+      const r = await sb.rpc('redeem_code', { p_code: v });
+      if (r.error) {
+        sfx('err');
+        return msg(er(r.error));
+      }
+      sfx('claim');
+      msg(r.data);
+      codeBox.v = '';
+      await lpk();
+      codeBox.draw();
+      ld(true);
+      if (tab == 'k') R(true);
+    }
+    async function openPk(code) {
+      const g = PK.find((x) => x.code == code);
+      const r = await sb.rpc('open_pack', { p_code: code });
+      if (r.error) {
+        sfx('err');
+        return msg(er(r.error));
+      }
+      await lpk();
+      await ld(true);
+      pop(
+        `<div class=sheet style="text-align:center;border-top:6px solid #f06595"><div class=tickfx>${giftBox(120, 1)}</div><h3>🎉 ${esc(g ? g.name : '礼包')}已打开！</h3><p class=big>${g ? packInfo(g) : esc(r.data)}</p><p class=m>金币和钻石已到账，碎片已放进背包。</p><button class=wide onclick=popX()>太棒了</button></div>`,
+        'claim',
+      );
+      R(true);
+    }
+    /** 背包顶部的「我的礼包」 */
+    function packBag() {
+      const mine = PK.filter((g) => g.status == 'redeemed');
+      return `<div class=c><b>🎁 我的礼包</b> <button class=sm style="float:right;padding:4px 10px" onclick="codeBox()">输入礼包码</button>${mine.length ? mine.map((g) => `<div class=r style="border-top:1px solid #8882;margin-top:8px;padding-top:8px"><div style="flex:none">${giftBox(84)}</div><div style="flex:1"><b>${esc(LANG == 'en' && g.name_en ? g.name_en : g.name)}</b><br><span class=m>${packInfo(g)}</span><br><button class=bu style="width:100%" onclick="openPk('${esc(g.code)}')">🎁 打开礼包</button></div></div>`).join('') : '<p class=m>还没有未打开的礼包。点上面「输入礼包码」兑换，礼包会放在这里。</p>'}</div>`;
+    }
+    
+    /* ---- 官方补货（交易所首页） ---- */
+    let SD = null,
+      SDat = 0;
+    async function lsd() {
+      const r = await sb.rpc('shop_daily_list');
+      if (!r.error && r.data) {
+        SD = r.data;
+        SDat = Date.now();
+      }
+    }
+    const SDP = { 1: 25, 2: 75, 3: 200 };
+    function shopDaily() {
+      if (!SD) return '<div class=c><b>🛍️ 官方补货</b><p class=m>加载中…</p></div>';
+      return `<div class=c><b>🛍️ 官方补货</b> <span class=m>每天（美东0点）换新一批 · 距离下次补货 <b id=sdcd>${hms(SD.next_in - (Date.now() - SDat) / 1000)}</b></span>
+    <p class=m>官方每天随机上架 6 款不同的碎片，每款限量 6 个（全服共享，先到先得），用 💎 钻石兑换。你的钻石：💎 ${f(me.diamonds)}</p>
+    ${(SD.items || []).map((x) => `<div class=r style="border-top:1px solid #8882;margin-top:8px;padding-top:8px"><div class=shards style="flex:none;width:42px;margin:0">${shard(x.fam, x.no, 1, '', '')}</div><div style="flex:1"><b>${fic(x.fam)} ${fl(x.fam)} ${x.no}号碎片</b><br><span class=m>你有 ${own(x.fam, x.no)} 张 · 剩余 <b>${x.stock}</b>/6</span><br><button class="${x.stock > 0 ? 'bu' : 'off'}" style="width:100%" ${x.stock > 0 ? '' : 'disabled'} onclick="shopBuy(${x.slot})">${x.stock > 0 ? '💎 ' + x.price + ' 兑换 1 张' : '已售完'}</button></div></div>`).join('')}</div>`;
+    }
+    async function shopBuy(slot) {
+      if (exBusy) return;
+      exBusy = true;
+      try {
+        await rp('shop_daily_buy', { p_slot: slot, p_qty: 1 }, '兑换成功');
+        await lsd();
+      } finally {
+        exBusy = false;
+      }
+      R(true);
+    }
+    
+    /* ---- 重置账号 ---- */
+    function resetCard() {
+      return `<div class=c><b>♻️ 重置账号</b><p class=m>账号回到最初状态：金币 $1,000,000、钻石 💎20；持仓、合约、资产、碎片、VIP、家园皮肤全部清空。用户名和密码保留，已兑换过的礼包码不会重置。<b>无法恢复</b>，需要输入登录密码确认。</p><input id=rspw type=password placeholder="输入登录密码确认" autocomplete=current-password><button class=bd style="width:100%" onclick=doReset()>重置账号</button></div>`;
+    }
+    async function doReset() {
+      const pw = ($('rspw') || {}).value || '';
+      if (!pw) {
+        sfx('err');
+        return msg('请输入密码');
+      }
+      if (!confirm('确定重置账号？所有资产、持仓、碎片、VIP 都会清空，回到 $1,000,000 和 💎20。此操作无法恢复。')) return;
+      const r = await sb.rpc('reset_account', { p_password: pw });
+      if (r.error) {
+        sfx('err');
+        return msg(er(r.error));
+      }
+      if (r.data != 'ok') {
+        sfx('err');
+        return msg(r.data);
+      }
+      sfx('claim');
+      msg('账号已重置，重新开始吧！');
+      $('rspw').value = '';
+      FT = null;
+      FR = {};
+      HD = {};
+      CT = [];
+      MYA = [];
+      PK = [];
+      await ld(true);
+      await lpk();
+      R(true);
+    }
+    
+    /* ---------- 中 / EN 切换：词典（按最长匹配替换）---------- */
+    const EN = {
+      提前知道哪些公司未来会涨跌以及持续多久: 'Know early which companies will rise or fall and for how long',
+      提前知道哪些公司未来会涨: 'Know early which companies will rise',
+      控股期间不能对自己的公司开杠杆合约: 'You cannot open leveraged contracts on your own company while controlling it',
+      控股股东不能对自己的公司开合约: 'Controlling owners cannot open contracts on their own company',
+      别的玩家转给你的金币会先放在这里: 'Coins sent to you by other players wait here first',
+      的控股溢价卖出你持有的全部股份: ' control premium, selling all your shares',
+      的控股溢价卖出你的全部股份: ' control premium, selling all your shares',
+      每个等级每5分钟判定一次: 'Each tier is rolled every 5 minutes',
+      拥有几件该等级资产就判定几次: 'once per owned asset of that tier',
+      每个等级每分钟都有机会掉落碎片: 'every tier has a chance to drop fragments each minute',
+      上传的音乐只保存在这台设备的浏览器里: "Uploaded music is stored only in this device's browser",
+      不会上传到服务器: 'and is not uploaded to the server',
+      换设备需重新上传: 're-upload when switching devices',
+      仅在本页面保持打开时才会执行: 'only runs while this page stays open',
+      关闭网页或锁屏期间不会触发: 'does not trigger while the page is closed or the screen is locked',
+      出售只结算被卖掉的那几个的收益: 'Selling only settles the income of the ones sold',
+      出售只结算被卖掉的那几个: 'Selling only settles the income of the ones sold',
+      只结算被卖掉的那几个的收益: 'only the income of the ones sold is settled',
+      只结算被卖掉的那几个: 'only the ones sold are settled',
+      剩下的资产收益计时不受影响: 'income timers of the remaining assets are unaffected',
+      其它资产的收益照常累积: 'income of other assets keeps accruing',
+      每个碎片家族用一件代表资产的图案: 'Each fragment family uses a picture of its asset',
+      只有拥有的碎片才有浮动动画: 'only owned fragments float',
+      商铺每天按买入价产生金币收益: 'Shops earn coins daily based on purchase price',
+      持有期间一直产生: 'earned continuously while held',
+      但每天产出钻石: 'but produces diamonds daily',
+      趋势新闻会在之后持续推动股价: 'Trend news keeps pushing the price afterwards',
+      突发新闻让股价瞬间暴涨暴跌: 'Breaking news makes prices spike or crash instantly',
+      等级低只能看到持续时间短的新闻: 'Low tiers only see short-duration news',
+      与上次完全相同则什么也不做: 'does nothing if identical to last time',
+      合成成功得到对应VIP物品: 'Successful synthesis gives the matching VIP item',
+      忘记密码时需要它来重置密码: 'needed to reset your password if forgotten',
+      忘记密码时用它重置: 'use it to reset a forgotten password',
+      散户和未售出的股份都可以买: 'Retail and unsold shares can all be bought',
+      高杠杆价格波动很小就会爆仓: 'with high leverage a small move liquidates you',
+      以上的大股东才能出售公司: ' or more can sell the company',
+      以上的大股东才能操作: ' or more can do this',
+      填写数量和单价后显示总价: 'Total shown after entering quantity and price',
+      请把这句话截图发给开发者: 'Please screenshot this message and send it to the developer',
+      这个礼包码你已经兑换过了: 'You have already redeemed this gift code',
+      重新生成会让旧恢复码作废: 'Regenerating invalidates the old recovery code',
+      重新生成后旧恢复码作废: 'the old recovery code becomes invalid after regenerating',
+      买一件资产就会开始产出: 'Buy an asset to start production',
+      你是这家公司的控股股东: 'You are the controlling shareholder of this company',
+      这个礼包已经打开过了: 'This gift pack has already been opened',
+      背包里没有这个礼包: 'This gift pack is not in your bag',
+      礼包码无效: 'Invalid gift code',
+      兑换后礼包会放进: 'After redeeming, the pack goes into your ',
+      '在背包里点「打开」才会领取里面的奖励': 'open it in the bag to receive the rewards',
+      每个礼包码每个账号只能兑换一次: 'each gift code can be redeemed once per account',
+      '输入礼包码，例如 welcome!': 'Enter gift code, e.g. welcome!',
+      还没有未打开的礼包: 'No unopened gift packs yet',
+      '点上面「输入礼包码」兑换': 'tap "Enter gift code" above to redeem',
+      礼包会放在这里: 'packs will appear here',
+      '已兑换，去背包打开': 'Redeemed — open it in the bag',
+      兑换这个礼包: 'Redeem this pack',
+      去背包打开: 'Open in bag',
+      全部礼包: 'All gift packs',
+      礼包码: 'Gift code',
+      输入礼包码: 'Enter gift code',
+      未兑换: 'Not redeemed',
+      '已打开！': ' opened!',
+      新手礼包: 'Starter Pack',
+      我的礼包: 'My gift packs',
+      打开礼包: 'Open pack',
+      礼包已打开: 'Gift pack opened',
+      礼包: 'Gift pack',
+      太棒了: 'Awesome',
+      金币和钻石已到账: 'Coins and diamonds credited',
+      碎片已放进背包: 'fragments added to your bag',
+      官方补货: 'Official Restock',
+      '每天（美东0点）换新一批': 'a new batch every day (midnight US Eastern)',
+      距离下次补货: 'next restock in',
+      '官方每天随机上架 6 款不同的碎片': 'Every day the official shop lists 6 different random fragments',
+      '每款限量 6 个': '6 in stock each',
+      全服共享: 'shared by all players',
+      先到先得: 'first come first served',
+      '用 💎 钻石兑换': 'buy with 💎 diamonds',
+      你的钻石: 'Your diamonds',
+      号碎片: ' fragment',
+      '兑换 1 张': 'Buy 1',
+      已售完: 'Sold out',
+      剩余: 'Left',
+      你有: 'You have',
+      张: '',
+      加载中: 'Loading',
+      重置账号: 'Reset account',
+      账号回到最初状态: 'Your account returns to its initial state',
+      '持仓、合约、资产、碎片、VIP、家园皮肤全部清空': 'holdings, contracts, assets, fragments, VIP and home skins are all cleared',
+      用户名和密码保留: 'username and password are kept',
+      已兑换过的礼包码不会重置: 'redeemed gift codes are not reset',
+      无法恢复: 'cannot be undone',
+      需要输入登录密码确认: 'enter your login password to confirm',
+      输入登录密码确认: 'Enter login password to confirm',
+      确定重置账号: 'Reset the account',
+      '所有资产、持仓、碎片、VIP 都会清空': 'all assets, holdings, fragments and VIP will be cleared',
+      '回到 $1,000,000 和 💎20': 'back to $1,000,000 and 💎20',
+      此操作无法恢复: 'This cannot be undone',
+      账号已重置: 'Account reset',
+      重新开始吧: 'start over',
+      请先撤销交易所里的挂单: 'Please cancel your exchange listings first',
+      再重置账号: 'then reset the account',
+      语言: 'Language',
+      控股冷却中: 'Control cooldown',
+      还需等待: 'still need to wait',
+      '小时才能按市价+3%出售': 'hours before you can sell at market +3%',
+      '急用钱可以用「强制出售」': 'if you need cash now use "Force sell"',
+      '市价-1%': 'market −1%',
+      你是控股股东: 'You are the controlling shareholder',
+      不能在这里直接卖出: 'cannot sell directly here',
+      '请到「公司」页出售公司': 'please sell the company on the Company page',
+      '（或强制出售）': '(or force sell)',
+      '你是这家公司的控股股东，不能在持仓里直接卖出': 'You control this company and cannot sell directly from holdings',
+      冷却中: 'Cooling down',
+      '才能按市价+3%出售': 'before you can sell at market +3%',
+      已满72小时: '72 hours reached',
+      可以出售: 'can sell now',
+      出售公司: 'Sell company',
+      强制出售: 'Force sell',
+      不用等: 'no waiting',
+      已强制出售: 'Force sold',
+      公司已出售: 'Company sold',
+      '以市价 +3% 卖出你的全部股份': 'Sell all your shares at market +3%',
+      需持股满72小时: 'requires holding for 72 hours',
+      '强制出售：以低于市价 1% 的价格立刻卖出全部股份（不用等72小时）。确定吗？':
+        'Force sell: sell all shares immediately at 1% below market (no 72h wait). Sure?',
+      '确定出售公司？将以市价 +3% 卖出你持有的全部股份。': 'Sell the company? All your shares will be sold at market +3%.',
+      '只有持股51%以上的大股东才能出售公司': 'Only a holder of 51% or more can sell the company',
+      持股满72小时: 'held for 72 hours',
+      到账: 'credited',
+      每5分钟: 'every 5 minutes',
+      每次掉落率: 'Drop rate per roll',
+      每件资产每5分钟各掷一次骰: 'Each asset rolls once every 5 minutes',
+      一次可能掉多张: 'several fragments can drop at once',
+      碎片来自资产产出: 'Fragments come from asset production',
+      碎片来自: 'Fragments come from',
+      资产产出: 'asset production',
+      一半: 'half',
+      一键设置: 'One-tap setup',
+      万圣南瓜: 'Halloween Pumpkin',
+      万金币: '0k coins',
+      上传我的音乐: 'Upload my music',
+      上涨: 'rising',
+      上限: 'cap',
+      下次成功率提高: 'next success rate up',
+      下次掉落判定: 'Next drop roll',
+      下跌: 'falling',
+      不会被清零: 'will not be wiped',
+      不可购买: 'not purchasable',
+      不支持的文件类型: 'Unsupported file type',
+      丑闻: 'Scandal',
+      且不能包含特殊符号: 'and no special characters',
+      个单: ' listings',
+      个字: ' chars',
+      个才发放: ' to be paid',
+      个钻石: ' diamonds',
+      丸子头: 'Bun',
+      为流通股: ' is free float',
+      之间: 'between',
+      买入数量: 'Buy quantity',
+      买入需填写数量: 'Enter a quantity to buy',
+      买一件: 'Buy one',
+      买入: 'Buy',
+      买: 'Buy',
+      亏掉保证金: 'lose the margin',
+      交易所: 'Exchange',
+      交易: 'Trade',
+      产出: 'Output',
+      人物固定在左边: 'Character stays on the left',
+      仅SVIP可见: 'SVIP only',
+      今天已经领取过了: 'Already claimed today',
+      今日已领取: 'Claimed today',
+      今日持仓盈亏: "Today's P/L",
+      今日涨跌: "Today's change",
+      今日: 'Today',
+      从最高点回落: 'pullback from peak',
+      从最高: 'from peak',
+      仓位: 'Position',
+      以市价: 'at market',
+      件: '',
+      价格影响有上限: 'price impact is capped',
+      价格: 'Price',
+      位中英文数字: ' letters/digits',
+      低价买入: 'buy low',
+      作为手续费: ' as fee',
+      你刚买卖过这支股票: 'You just traded this stock',
+      你只有: 'You only have',
+      你可卖: 'You can sell',
+      你已经拥有这个皮肤: 'You already own this skin',
+      你拥有: 'You own',
+      你是控股大股东: 'You are the controlling owner',
+      你没有这个商铺: "You don't have this shop",
+      你没有这个房子: "You don't have this house",
+      你没有这个资产: "You don't have this asset",
+      你没有这辆车: "You don't have this car",
+      你的恢复码: 'Your recovery code',
+      你的等级每天可领: 'Your tier can claim daily',
+      你还没有挂单: 'You have no listings yet',
+      你还没有这个皮肤: "You don't own this skin",
+      你有: 'You have',
+      使用后增加VIP经验: 'adds VIP exp when used',
+      使用中: 'In use',
+      使用: 'Use',
+      例: 'e.g.',
+      保存失败: 'Save failed',
+      保存角色: 'Save character',
+      保底: 'pity',
+      保证金: 'Margin',
+      信息家园: 'Info Home',
+      修改角色: 'Edit character',
+      倍: 'x',
+      做多: 'Long',
+      做空: 'Short',
+      先卖最早买的: 'sells the earliest bought first',
+      免费: 'Free',
+      兑换成功: 'Redeemed',
+      兑换金币: 'Exchange for coins',
+      兑换: 'Exchange',
+      全球榜: 'Global',
+      全部卖出: 'Sell all',
+      全部清仓: 'Liquidate all',
+      全部领取: 'Claim all',
+      全部: 'All',
+      公司与控股: 'Company & Control',
+      公司公告影响: 'company announcement impact',
+      公司公告: 'Company announcement',
+      公司已改名为: 'Company renamed to',
+      公司数: 'Companies',
+      公司越多: 'the more companies',
+      公司: 'Company',
+      公告冷却中: 'Announcement on cooldown',
+      公告已发布: 'Announcement published',
+      共: 'Total',
+      关闭网页: 'close the page',
+      关闭: 'Close',
+      关: 'Off',
+      其中一个触发后: 'after one triggers',
+      其余已被买光: 'the rest are sold out',
+      其余的会一并取消: 'the others are cancelled together',
+      其余: 'rest',
+      内置轻音乐: 'Built-in light music',
+      内再: 'again within',
+      内容不能包含特殊符号: 'Content cannot contain special characters',
+      内容: 'Content',
+      列表涨跌: 'List change',
+      创建你的角色: 'Create your character',
+      初始: 'initial',
+      删除账号: 'Delete account',
+      删除: 'Delete',
+      利好公告: 'Good news',
+      利好: 'Bullish',
+      利空公告: 'Bad news',
+      利空: 'Bearish',
+      前五大股东: 'Top 5 shareholders',
+      前往背包: 'Go to bag',
+      剩余: 'Left',
+      剩: 'Left',
+      加载中: 'Loading',
+      升级会扣除对应经验: 'upgrading deducts that much exp',
+      升级到: 'upgrade to',
+      升级成功: 'Upgraded',
+      单价: 'Unit price',
+      卖出数量: 'Sell quantity',
+      卖出: 'Sell',
+      卖家: 'Seller',
+      占保证金的盈亏: 'P/L on margin',
+      即可每天领钻石: 'to claim diamonds daily',
+      即可领取: 'to claim',
+      即爆仓归零: 'i.e. liquidated to zero',
+      卸下: 'Unequip',
+      历史: 'History',
+      去背包用碎片合成吧: 'Go to the bag to synthesize fragments',
+      去背包里打开: 'open it in the bag',
+      去领取: 'Go claim',
+      去: 'go to',
+      参数错误: 'Invalid parameters',
+      反向波动约: 'adverse move of about',
+      反弹: 'rebound',
+      发公告: 'Post news',
+      发型: 'Hairstyle',
+      发布公司公告: 'Publish company announcement',
+      发布公告: 'Publish announcement',
+      发布第一个吧: 'post the first one',
+      发布挂单: 'Post listing',
+      发色: 'Hair color',
+      另需: 'plus',
+      只显示这一次: 'shown only once',
+      只有持股: 'Only holders of',
+      只能看到持续约: 'can only see durations of about',
+      可买: 'Can buy',
+      可卖: 'Can sell',
+      可回购的流通股不足: 'Not enough free float to buy back',
+      可改名: 'can rename',
+      可能以更差的价格成交: 'may fill at a worse price',
+      可能失去控股: 'may lose control',
+      可见: 'visible',
+      可购买的流通股不足: 'Not enough free float to buy',
+      可购买: 'purchasable',
+      可领取: 'claimable',
+      可领: 'claimable',
+      号各一张: ' one each',
+      号就能合成: ' can then be synthesized',
+      号: '#',
+      合成失败: 'Synthesis failed',
+      合成完成: 'Synthesis done',
+      合成成功: 'Synthesis succeeded',
+      合成得: 'synthesis gives',
+      合成: 'Synthesize',
+      合约不存在或已结算: 'Contract not found or already settled',
+      合约止损止盈已设置: 'Contract stop-loss/take-profit set',
+      合约交易: 'Contract trading',
+      合约和记录: 'contracts and records',
+      合约止损: 'contract stop-loss',
+      合约爆仓: 'Contract liquidated',
+      合约自动: 'contract auto',
+      合约: 'Contracts',
+      合计: 'Total',
+      同一只股票的: 'of the same stock',
+      名称: 'Name',
+      名: '',
+      后才会进背包: 'before it goes into the bag',
+      后进入背包: 'then goes into the bag',
+      含收益: 'incl. income',
+      周榜第: 'Weekly rank #',
+      和真实市场一样: 'like the real market',
+      商品不存在或已下架: 'Item not found or removed',
+      商城: 'Shop',
+      商铺: 'Shop',
+      回落百分比需小于: 'Pullback % must be below',
+      回落百分比: 'Pullback %',
+      回落: 'pullback',
+      回行情页点股票可切换: 'switch stocks on the Market page',
+      回购完成: 'Buyback done',
+      回购股份: 'Buy back shares',
+      回购金额至少: 'Buyback amount at least',
+      回购金额: 'Buyback amount',
+      回购: 'Buyback',
+      圣诞节: 'Christmas',
+      圣诞雪夜: 'Christmas Snow Night',
+      在背包里用碎片合成获得: 'obtained by synthesizing fragments in the bag',
+      在: 'in',
+      增发完成: 'Issue done',
+      增发新股: 'Issue new shares',
+      增发比例为: 'Issue ratio is',
+      增发: 'Issue shares',
+      复制: 'Copy',
+      复活节: 'Easter',
+      外套: 'Jacket',
+      多余的保留: 'extras are kept',
+      多少: 'how many',
+      大股东权限: 'Majority-holder powers',
+      天: 'd',
+      失败会损失随机: 'failure loses a random',
+      奖励: 'Reward',
+      套现: 'cash out',
+      女: 'Female',
+      奶茶时光: 'Milk Tea Time',
+      如: 'e.g.',
+      字: ' chars',
+      家园背景皮肤: 'Home background skins',
+      家园背景: 'Home background',
+      家: '',
+      寄出: 'Sent',
+      密码重置成功: 'Password reset successful',
+      密码至少: 'Password at least',
+      密码错误: 'Wrong password',
+      密码: 'Password',
+      对所选股票的全部持仓: 'all holdings of the selected stock',
+      对方用户名: 'Recipient username',
+      对方需在背包领取: 'recipient claims in their bag',
+      将以市价: 'will be at market',
+      小时一次: 'h cooldown',
+      小时后再来: 'hours later',
+      小时才能按市价: 'hours before market',
+      小时的: 'hour',
+      小时: 'h',
+      尝试次数过多: 'Too many attempts',
+      已使用: 'Used',
+      已全部清仓: 'All positions closed',
+      已全部领取: 'All claimed',
+      已出售: 'Sold',
+      已切换: 'Switched',
+      已取消: 'Cancelled',
+      已售完: 'Sold out',
+      已复制: 'Copied',
+      已寄出: 'Sent',
+      已平仓: 'Closed',
+      已应用: 'Applied',
+      已撤单: 'Cancelled',
+      已放进背包: 'put into your bag',
+      已放进: 'put into',
+      已更新: 'Updated',
+      已有公司使用这个名字: 'Another company already uses this name',
+      已累积收益: 'accrued income',
+      已设置背景音乐: 'Background music set',
+      已购买并使用: 'Bought and equipped',
+      已达最高等级: 'Max tier reached',
+      已领取: 'Claimed',
+      市价发行: 'issued at market',
+      市价: 'Market price',
+      市值: 'Market cap',
+      市场: 'Market',
+      平仓后才能买卖: 'close it before trading',
+      平仓: 'Close',
+      幽灵墓园: 'Ghost Graveyard',
+      库存不足: 'Not enough stock',
+      开盘跳动: 'opening jump',
+      开仓成功: 'Opened',
+      开: 'On',
+      张碎片到背包: ' fragments to the bag',
+      张碎片: ' fragments',
+      当前暂无可见趋势: 'No visible trends right now',
+      当前周期: 'Current period',
+      当前: 'Current',
+      待对方领取: 'awaiting recipient',
+      待领取: 'To claim',
+      得: 'get',
+      必填: 'required',
+      忘记密码: 'Forgot password',
+      急用钱可以用: 'if you need cash, use',
+      急用钱可: 'if you need cash, use',
+      性别: 'Gender',
+      总价: 'Total price',
+      总值: 'Total value',
+      总盈亏: 'Total P/L',
+      总股本: 'Total shares',
+      总资产: 'Net worth',
+      恢复码在注册时给过你: 'The recovery code was given at registration',
+      恢复码: 'Recovery code',
+      恤: 'T-shirt',
+      情报只是趋势预估: 'Intel is only a trend estimate',
+      情报时长: 'Intel duration',
+      情报: 'Intel',
+      想要更多背景: 'Want more backgrounds',
+      感恩节: 'Thanksgiving',
+      成为控股大股东: 'become controlling owner',
+      成交前可随时撤单退回: 'Cancel anytime before it fills and get a refund',
+      成交前可随时撤单: 'Cancel anytime before it fills',
+      成交后你实得: 'You receive after fee',
+      成交时你收入的: 'on the proceeds you receive',
+      成交: 'Fills',
+      成功率: 'Success rate',
+      成功: 'success',
+      成本: 'Cost',
+      我已保存: 'I have saved it',
+      我的周榜排名: 'My weekly rank',
+      我的持股: 'My shares',
+      我的挂单: 'My listings',
+      我的资产: 'My assets',
+      我的音乐: 'My music',
+      我的: 'My',
+      我要卖: 'Sell',
+      或登录后在: 'or after logging in, on the',
+      房产: 'Property',
+      房子: 'House',
+      所有资产和记录都会消失: 'all assets and records will disappear',
+      手动领取: 'claim manually',
+      手续费: 'fee',
+      手: 'lot',
+      扣: 'deduct',
+      找不到该玩家: 'Player not found',
+      找回密码: 'Recover password',
+      投资资产: 'Investment assets',
+      折旧: 'depreciation',
+      拥有房子: 'owning houses',
+      持仓市值: 'Holdings value',
+      持仓合约: 'open contracts',
+      持仓不足: 'Not enough shares',
+      持仓: 'Holdings',
+      持有期间一直产生: 'earned while held',
+      持有: 'Hold',
+      持股比例被稀释: 'your stake gets diluted',
+      持股满: 'holding for',
+      持股超过: 'holding over',
+      挂单不存在或已结束: 'Listing not found or ended',
+      挂单后物品会先托管: 'Items are held in escrow once listed',
+      挂单已结束: 'Listing ended',
+      挂单成功: 'Listed',
+      挂单里的东西会退回给你: 'items in listings will be returned to you',
+      挂单: 'Listings',
+      按: 'by',
+      损失了: 'lost',
+      排行: 'Ranking',
+      控股期间: 'while controlling',
+      控股: 'Control',
+      推高股价: 'push up the price',
+      掉落的碎片先放在这里: 'Dropped fragments wait here',
+      掉落: 'Drop',
+      撤单: 'Cancel',
+      收到一份礼物: 'You received a gift',
+      收到: 'Received',
+      收款方式: 'Payment',
+      收益到账: 'income credited',
+      收益已到账: 'Income credited',
+      收益最多累积: 'Income accrues at most',
+      收益: 'Income',
+      收: 'receive',
+      改名冷却中: 'Rename on cooldown',
+      改名成功: 'Renamed',
+      改名: 'Rename',
+      散户: 'Retail',
+      数量或价格不合理: 'Unreasonable quantity or price',
+      数量或价格太大: 'Quantity or price too large',
+      数量超过剩余: 'Quantity exceeds remaining',
+      数量错误: 'Invalid quantity',
+      数量: 'Quantity',
+      文件太大: 'File too large',
+      新公司名: 'New company name',
+      新密码至少: 'New password at least',
+      新密码: 'New password',
+      新年: 'New Year',
+      新闻造成价格瞬间跳变时: 'when news makes the price jump',
+      新闻: 'News',
+      无持仓: 'No holdings',
+      无效转账: 'Invalid transfer',
+      无数据: 'No data',
+      无此商品: 'No such item',
+      无此股票: 'No such stock',
+      无法恢复: 'cannot be undone',
+      无: 'None',
+      日收益: 'daily income',
+      时自动平仓: ' auto-close',
+      时平仓: ' close',
+      时: 'at',
+      普通: 'Basic',
+      暂无交易: 'No trades',
+      暂无待领取礼物: 'No gifts to claim',
+      暂无成交: 'No fills',
+      暂无持仓合约: 'No open contracts',
+      暂无持仓: 'No holdings',
+      暂无控股股东: 'No controlling shareholder',
+      暂无数据: 'No data',
+      暂无新闻: 'No news',
+      暂无物品: 'No items',
+      暂无玩家持股: 'No player holders',
+      暂无福利: 'No perks',
+      暂无记录: 'No records',
+      暂无资产: 'No assets',
+      暂无: 'None',
+      暂时没有挂单: 'No listings for now',
+      最多同时挂: 'Up to',
+      最多推高: 'pushes up at most',
+      最多: 'Up to',
+      最大: 'Max',
+      最近成交: 'Recent fills',
+      最近结算: 'Recent settlements',
+      最高: 'Highest',
+      未上榜: 'Unranked',
+      未售出: 'unsold',
+      未持有: 'Not held',
+      未来走势情报: 'Future trend intel',
+      未进入前: 'not in top',
+      本周奖励已领取: "This week's reward already claimed",
+      本周已领取: 'Claimed this week',
+      本次可播放: 'Playable this time',
+      来自: 'From',
+      来访的玩家也能看到: 'visiting players can see it',
+      查看并交易: 'View & trade',
+      查看: 'View',
+      标的: 'Symbol',
+      标题: 'Title',
+      概率: 'Chance',
+      榜单每: 'The board',
+      次会锁定: ' will lock',
+      止损亏损需在: 'Stop-loss must be within',
+      止损亏: 'stop-loss loss',
+      止损单已添加: 'Stop-loss added',
+      止损卖出: 'Stop-loss sell',
+      止损填: 'stop-loss',
+      止损请设得比爆仓线更近: 'Set the stop-loss closer than the liquidation line',
+      止损: 'Stop-loss',
+      止盈单已添加: 'Take-profit added',
+      止盈卖出: 'Take-profit sell',
+      止盈填: 'take-profit',
+      止盈赚: 'take-profit gain',
+      止盈需大于: 'Take-profit must exceed',
+      止盈: 'Take-profit',
+      每个等级的资产各自掷骰: "each tier's assets roll separately",
+      每个等级: 'each tier',
+      每个: 'each',
+      每分钟掉落率: 'Drop rate per roll',
+      每分钟: 'per minute',
+      每周排名奖励: 'Weekly ranking rewards',
+      每周榜: 'Weekly',
+      每增发: 'per issue of',
+      每家公司: 'Each company',
+      每张: 'each',
+      每手: 'per lot',
+      每日福利: 'Daily perks',
+      每日钻石: 'Daily diamonds',
+      每款都有对应的漂浮装饰: 'each has matching floating decorations',
+      每种类型放一件: 'one of each type',
+      每种需要集齐自己的: 'each needs its own',
+      每: 'every',
+      永久删除账号及全部资产: 'Permanently delete the account and all assets',
+      永久删除账号: 'Permanently delete account',
+      汉堡派对: 'Burger Party',
+      汽车折旧: 'Car depreciation',
+      汽车后: 'after cars',
+      汽车: 'Car',
+      没有可领取的碎片: 'No fragments to claim',
+      没有持仓: 'No holdings',
+      没有每日福利: 'No daily perks',
+      没有这个皮肤: 'No such skin',
+      注册即送: 'Free on signup',
+      注册后会给你一个恢复码: 'You get a recovery code after registering',
+      注册: 'Register',
+      消耗: 'costs',
+      添加自动单: 'Add auto order',
+      点击K线查看价格: 'Tap the chart to see prices',
+      点击你的资产放进家园: 'Tap your assets to place them in your home',
+      点击玩家: 'Tap a player',
+      点重新计算: 'tap Recalculate',
+      爆仓: 'Liquidation',
+      物品已托管: 'Items escrowed',
+      物品已退回: 'Items returned',
+      物品: 'Items',
+      独家: 'exclusive',
+      玩家持有: 'Held by players',
+      现价: 'Price',
+      现金: 'Cash',
+      生成: 'Generate',
+      用户名已存在: 'Username already taken',
+      用户名或恢复码错误: 'Wrong username or recovery code',
+      用户名: 'Username',
+      用自己的钱买入流通股: 'use your own money to buy free-float shares',
+      用钻石购买家园皮肤: 'buy home skins with diamonds',
+      生效中的自动单: 'Active auto orders',
+      男: 'Male',
+      留空: 'leave empty',
+      登录: 'Log in',
+      的家园: "'s home",
+      的趋势: ' trend',
+      盈亏: 'P/L',
+      相对昨日收盘: "vs. yesterday's close",
+      相对现价: 'vs. current price',
+      短发: 'Short hair',
+      确定出售公司: 'Sell the company',
+      确定永久删除账号: 'Permanently delete the account',
+      确认出售: 'Confirm sell',
+      确认购买: 'Confirm purchase',
+      确认: 'Confirm',
+      碎片不齐: 'Fragments incomplete',
+      碎片产出: 'Fragment production',
+      碎片参数错误: 'Invalid fragment parameters',
+      碎片合成: 'Fragment synthesis',
+      碎片掉落率: 'Fragment drop rate',
+      碎片掉落: 'Fragment drop',
+      碎片数量不足: 'Not enough fragments',
+      碎片率: 'fragment rate',
+      碎片: 'Fragments',
+      神秘玩家: 'Mystery player',
+      福利一览: 'Perks overview',
+      秒更新一次: 's per update',
+      秒检查一次: 's per check',
+      移动止损: 'Trailing stop',
+      稍后: 'Later',
+      空: 'Short',
+      突发: 'Breaking',
+      突破买入: 'Breakout buy',
+      第: '#',
+      等级一览: 'Tier overview',
+      等级和他的家园: 'tier and home',
+      等级越高: 'higher tiers',
+      等级: 'Tier',
+      等: 'etc.',
+      级: 'tier',
+      经验: 'Exp',
+      缺少: 'Missing',
+      缺碎片可以去: 'Missing fragments? Go to the',
+      美东时间每天: 'Every day, US Eastern',
+      股价上涨: 'price rising',
+      股价下跌赚钱: 'profit when price falls',
+      股价下跌: 'price falling',
+      股价影响: 'price impact',
+      股价操作冷却中: 'Price action on cooldown',
+      股价瞬间: 'price instantly',
+      股价约: 'price about',
+      股市大亨: 'Stock Tycoon',
+      股成功: ' shares succeeded',
+      股票: 'Stocks',
+      股: ' shares',
+      肤色: 'Skin tone',
+      背包里没有这个礼包: 'Not in your bag',
+      背包: 'Bag',
+      背景音乐: 'Background music',
+      能看到的持续时间越长: 'the longer the durations you can see',
+      自动买卖: 'Auto trading',
+      自动单已添加: 'Auto order added',
+      自动单未执行: 'Auto order not executed',
+      自动单: 'Auto orders',
+      自动: 'Auto',
+      至少: 'at least',
+      花费: 'costs',
+      获得: 'Got',
+      董事会持股: 'Board holds',
+      董事会: 'Board',
+      虚拟资金: 'virtual funds',
+      虚线为最新价: 'Dashed line = latest price',
+      血月恐怖: 'Blood Moon Horror',
+      行情: 'Market',
+      衣服款式: 'Clothing style',
+      衣服颜色: 'Clothing color',
+      表示回落: 'means pullback',
+      装扮家园: 'Decorate home',
+      装饰你的信息家园: 'Decorate your info home',
+      裤子颜色: 'Pants color',
+      解锁: 'Unlock',
+      触发价格: 'Trigger price',
+      触发价需低于现价: 'Trigger must be below price',
+      触发价需高于现价: 'Trigger must be above price',
+      触发价: 'Trigger price',
+      触发: 'Trigger',
+      记录: 'Records',
+      设置: 'Settings',
+      请先上传音乐: 'Upload music first',
+      请先在: 'Please first',
+      请先撤销交易所里的挂单: 'Cancel your exchange listings first',
+      请先登录: 'Please log in first',
+      请到背包领取: 'Please claim it in your bag',
+      请到: 'Please go to',
+      请务必保存: 'Be sure to save it',
+      请截图或抄下来: 'Screenshot or write it down',
+      请换一个文件: 'Try another file',
+      请用新密码登录: 'Log in with the new password',
+      请输入出售数量: 'Enter a sell quantity',
+      请输入单价: 'Enter a unit price',
+      请输入密码: 'Enter password',
+      请输入数量: 'Enter a quantity',
+      请输入有效数量: 'Enter a valid quantity',
+      请输入触发价或百分比: 'Enter a trigger price or percent',
+      请输入礼包码: 'Enter a gift code',
+      请保存好: 'Please keep it safe',
+      请: 'Please',
+      读取失败: 'Read failed',
+      豪华: 'Luxury',
+      豪宅: 'Mansion',
+      财经新闻: 'Finance news',
+      账号已删除: 'Account deleted',
+      账号资料建立失败: 'Failed to create account profile',
+      账号: 'Account',
+      购买成功: 'Purchased',
+      购买: 'Buy',
+      资产不存在: 'Asset not found',
+      资产产出: 'asset production',
+      资产在中右侧: 'Asset is mid-right',
+      资产数量不足: 'Not enough assets',
+      资产现值: 'Asset value',
+      资产: 'Assets',
+      资金不足: 'Not enough funds',
+      资金或钻石不足: 'Not enough funds or diamonds',
+      赚到: 'earned',
+      趋势新闻会在之后持续推动股价: 'Trend news keeps pushing the price',
+      趋势途中随时可能出现: 'may appear at any time during a trend',
+      趋势: 'Trend',
+      距离控股还需: 'Needed for control:',
+      跟风也会亏钱: 'chasing may lose money too',
+      跌: 'down',
+      转入: 'In',
+      转出: 'Out',
+      转账: 'Transfer',
+      转金币: 'Send coins',
+      输入密码确认: 'Enter password to confirm',
+      返回登录: 'Back to login',
+      还会持续多久: 'and for how long',
+      还有独家新闻: 'plus exclusive news',
+      还没有资产: 'No assets yet',
+      还没有这类资产: 'No assets of this kind yet',
+      还需等待: 'still need to wait',
+      还需: 'still need',
+      这个挂单已经结束了: 'This listing has ended',
+      这支股票有未平仓合约: 'This stock has an open contract',
+      进入家园: 'Enter home',
+      连续输错: 'Wrong entries in a row:',
+      连衣裙: 'Dress',
+      退出: 'Log out',
+      送你: 'sent you',
+      途中可能反弹: 'may rebound along the way',
+      途中可能有反弹: 'may rebound along the way',
+      重开后需重新上传: 'must re-upload after reopening',
+      重新生成恢复码: 'Regenerate recovery code',
+      重置密码: 'Reset password',
+      金币不足: 'Not enough coins',
+      金币只能换钻石: 'Coins can only be exchanged for diamonds',
+      金币: 'Coins',
+      金额太小: 'Amount too small',
+      金额: 'Amount',
+      钻石不足: 'Not enough diamonds',
+      钻石只能换金币: 'Diamonds can only be exchanged for coins',
+      钻石数: 'Diamonds',
+      钻石满: 'diamonds reach',
+      钻石: 'Diamonds',
+      锁定: 'locked',
+      长发: 'Long hair',
+      防止操纵股价: 'to prevent price manipulation',
+      防止过度操纵: 'to prevent over-manipulation',
+      集齐: 'collect',
+      零头会继续累积: 'the fraction keeps accruing',
+      需要输入密码确认: 'enter password to confirm',
+      需要: 'need',
+      音乐无法播放: 'Music cannot be played',
+      音乐: 'Music',
+      音效: 'Sound effects',
+      音量: 'Volume',
+      页出售公司: ' page to sell the company',
+      页手动领取后进入这里: ' page; they arrive here after you claim',
+      页生成: ' page',
+      页的待领取: " page's pending",
+      页购买: ' page',
+      页: ' page',
+      预计推动股价: 'Estimated price impact',
+      预计未来: 'expected future',
+      领取今日: "Claim today's",
+      领取后才会到账: 'credited after you claim',
+      领取后金币才会到账: 'coins are credited after you claim',
+      领取奖励: 'Claim reward',
+      领取成功: 'Claimed',
+      领取收益: 'Claim income',
+      领取: 'Claim',
+      额外有独家新闻: 'plus exclusive news',
+      高级: 'Advanced',
+      高: 'high',
+      默认夜盘: 'Default Night',
+      默认草地: 'Default Meadow',
+      分钟后再试: ' minutes then retry',
+      分钟后才能对它开合约: ' minutes before you can open a contract on it',
+      分钟的新闻: '-minute news',
+      分钟到: ' min to',
+      分钟: ' min',
+      万: '0k',
+      周: 'week',
+      以低于市价: 'at below market',
+      分钟判定一次: ' minutes',
+      分钟各掷一次骰: ' minutes',
+      卖出你持有的全部股份: 'sells all the shares you hold',
+      卖出你的全部股份: 'sells all your shares',
+      和: ' and ',
+      回到: 'back to',
+      在背包里点: 'In the bag, tap',
+      官方每天随机上架: 'Every day the official shop lists',
+      家园皮肤全部清空: 'home skins are all cleared',
+      已兑换: 'Redeemed',
+      已打开: 'Opened',
+      已满: 'Reached',
+      或强制出售: 'or force sell',
+      所有资产: 'All assets',
+      才会领取里面的奖励: 'to receive the rewards inside',
+      才能按市价: 'before selling at market',
+      打开: 'Open',
+      换新一批: 'a new batch',
+      款不同的碎片: ' different fragments',
+      每款限量: 'limit per item:',
+      点: 'tap',
+      点上面: 'tap above',
+      用: 'use',
+      的价格立刻卖出全部股份: ' price, selling all shares immediately',
+      确定吗: 'Sure?',
+      美东: 'US Eastern',
+      都会清空: 'will all be cleared',
+      需持股满: 'requires holding for',
+      中文: '中文',
+      小公寓: 'Studio Apartment',
+      联排别墅: 'Townhouse',
+      海景豪宅: 'Seaview Mansion',
+      奶茶店: 'Milk Tea Shop',
+      汉堡店: 'Burger Shop',
+      购物中心铺面: 'Mall Storefront',
+      经济轿车: 'Economy Sedan',
+      跑车: 'Sports Car',
+      超跑: 'Supercar',
+      '财报暴雷，净利润同比骤降': ' earnings blow-up, net profit plunges year over year',
+      '公布最新季度财报，营收与净利润均大幅低于市场预期，并下调全年业绩指引。多家机构下调评级，股价遭恐慌性抛售。':
+        ' reports its latest quarter: revenue and profit far below expectations, full-year guidance cut. Several firms downgrade; the stock is dumped in panic selling.',
+      '产品被曝严重安全隐患，全面召回': ' product exposed for serious safety defects, full recall',
+      监管部门要求: 'Regulators order ',
+      '召回问题产品，预计将产生巨额赔付和品牌损失，投资者信心受挫。':
+        ' to recall the faulty product; huge compensation and brand damage expected, investor confidence hit.',
+      '遭重大诉讼，或面临巨额赔偿': ' hit with major lawsuit, may face huge damages',
+      多名原告联合起诉: 'Multiple plaintiffs jointly sue ',
+      '，指控其存在严重违规行为。市场担忧公司现金流与声誉受到重创。':
+        ', alleging serious violations. The market fears heavy damage to cash flow and reputation.',
+      被监管部门立案调查: ' placed under regulatory investigation',
+      '公告称已收到监管部门立案通知，调查结果存在不确定性，资金连夜撤离。':
+        ' says it received a regulatory notice of investigation; the outcome is uncertain and funds flee overnight.',
+      创始人涉丑闻突然辞职: ' founder resigns suddenly amid scandal',
+      '创始人因个人丑闻宣布辞职，管理层动荡，市场担忧公司战略方向。':
+        ' founder announces resignation over a personal scandal; management turmoil, the market worries about strategy.',
+      '财报大超预期，利润翻倍': ' earnings crush expectations, profit doubles',
+      '最新季度营收和利润远超分析师预期，同时上调全年指引，机构纷纷上调目标价。':
+        ' latest quarter revenue and profit far above analyst expectations, full-year guidance raised, firms lift price targets.',
+      拿下巨额政府订单: ' wins huge government order',
+      '宣布中标重大政府采购项目，订单金额相当于公司全年营收的数倍。':
+        ' wins a major government procurement project worth several times annual revenue.',
+      宣布重大技术突破: ' announces major technology breakthrough',
+      '发布颠覆性新技术，多家机构称其将重塑行业格局，股价跳空高开。':
+        ' unveils disruptive new technology; firms say it will reshape the industry, the stock gaps up.',
+      顶级投资机构大举增持: 'Top investment firm buys heavily into ',
+      知名机构披露大幅增持: 'A well-known firm discloses a big stake increase in ',
+      '，市场解读为长期看好，资金跟风涌入。': '; the market reads it as long-term bullish and money follows in.',
+      宣布收购: ' announces acquisition of ',
+      '，整合效应料将逐步释放': ', synergies expected to unfold gradually',
+      '达成收购协议，业内预计合并后成本下降、市场份额上升，利好将在未来数小时持续发酵。':
+        ' reach an acquisition deal; analysts expect lower costs and higher market share after the merger, a tailwind lasting the next few hours.',
+      '公布五年发展规划，新工厂即将投产': ' unveils five-year plan, new factory to start production soon',
+      '披露未来发展蓝图，包括新建工厂和海外扩张，分析师认为增长潜力正被逐步重估。':
+        ' discloses its roadmap, including new plants and overseas expansion; analysts say growth potential is being re-rated.',
+      签署战略合作: ' signs strategic partnership with ',
+      '宣布深度合作，市场预期订单将陆续落地，股价有望持续走强。':
+        ' announce a deep partnership; orders are expected to follow and the stock may keep strengthening.',
+      '行业下行预警：': 'Industry downturn warning: ',
+      所在行业需求疲软: ' sector demand is weak',
+      多家机构警告: 'Several firms warn that ',
+      '所在行业需求下滑，库存高企，股价将承压数小时。':
+        "'s sector demand is falling with high inventories; the stock will be under pressure for hours.",
+      '被曝供应链断裂，产能持续受影响': ' supply chain reportedly broken, output keeps suffering',
+      '关键供应商出现严重问题，生产线部分停摆，市场预计影响将持续发酵。':
+        ' key supplier has serious problems, production lines partly halted, the impact is expected to keep building.',
+      '【独家】': '[Exclusive] ',
+      '内部人士透露：重大并购谈判进入最后阶段': ' insider reveals: major M&A talks enter final stage',
+      '据知情人士透露，': 'Sources say ',
+      '正与行业巨头秘密谈判，消息公布前资金正在悄悄建仓，利好将在数小时内持续发酵。':
+        ' is in secret talks with an industry giant; money is quietly building positions before the news, a tailwind lasting hours.',
+      '将获政府长期大单，机构资金悄然吸筹': ' to win long-term government orders, institutions quietly accumulating',
+      '即将公布重大订单，多家大型基金已提前布局，股价预计长时间走强。':
+        ' is about to announce a major order; several large funds have positioned early, the stock should stay strong for a long time.',
+      '新产品内测数据惊艳，业内抢购产能': ' new product beta data is stunning, industry scrambles for capacity',
+      '内部测试结果远超预期，': 'Internal tests far exceed expectations; ',
+      '的产品被多家客户预订一空，股价有望持续上涨。': "'s product is booked out by many customers, the stock may keep rising.",
+      '被曝重大财务隐患，内部人士已悄悄减持': ' reportedly has major financial risks, insiders quietly selling',
+      知情人士称: 'Sources say ',
+      '存在未披露的财务窟窿，管理层近期大规模减持，下跌可能持续数小时。':
+        ' has an undisclosed financial hole and management has sold heavily; the decline may last hours.',
+      '核心技术遭竞品超越，供应商暗中停供': ' core tech overtaken by rivals, suppliers quietly stop supplying',
+      '的主要客户正转向竞争对手，供应链出现断供迹象，股价将承受持续抛压。':
+        "'s main customers are switching to competitors and supply is showing signs of cutting off; the stock will face sustained selling.",
+      不能在持仓里直接卖出: 'Cannot sell directly from holdings',
+      不能购买自己的挂单: 'You cannot buy your own listing',
+      不能买自己的: 'cannot buy your own',
+      较昨日收盘: "vs. yesterday's close",
+      春节红火: 'Lunar New Year Red',
+      类自动单: ' type of auto order',
+      刺猬头: 'Spiky hair',
+      出售: 'Sell',
+      只剩: 'Only ',
+      个: '',
+      位: '',
+      低: 'low',
+      分: ' pts',
+      到: ' to ',
+      多: 'many',
+    };
+    
+    const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
+    const ENRE = new RegExp(ENK.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+    const CJKRE = /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/;
+    const T2C = new Map();
+    let STZ = null,
+      STM = {};
+    /** 中文公司名 → 英文名（新闻里的公司名用） */
+    function stZ() {
+      STM = {};
+      ST.forEach((x) => {
+        if (x.name_en && x.orig_name) STM[x.orig_name] = x.name_en;
+      });
+      const ks = Object.keys(STM).sort((a, b) => b.length - a.length);
+      STZ = ks.length ? new RegExp(ks.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g') : null;
+      T2C.clear();
+    }
+    /** 把中文文字翻成英文（仅英文模式；词典按最长匹配替换）。没有中文的文字原样返回 */
+    function t2(str) {
+      if (LANG != 'en' || typeof str != 'string' || !CJKRE.test(str)) return str;
+      let c = T2C.get(str);
+      if (c !== undefined) return c;
+      let o = str;
+      if (STZ) o = o.replace(STZ, (m) => ' ' + STM[m] + ' ');
+      o = o.replace(ENRE, (m) => ' ' + EN[m] + ' ');
+      o = o
+        .replace(/，/g, ', ')
+        .replace(/。/g, '. ')
+        .replace(/：/g, ': ')
+        .replace(/（/g, ' (')
+        .replace(/）/g, ') ')
+        .replace(/！/g, '! ')
+        .replace(/？/g, '? ')
+        .replace(/、/g, ', ')
+        .replace(/；/g, '; ')
+        .replace(/—/g, '-')
+        .replace(/…/g, '...')
+        .replace(/[「」《》]/g, '"');
+      o = o
+        .replace(/\s+/g, ' ')
+        .replace(/ ([,.;:!?)])/g, '$1')
+        .replace(/\( /g, '(');
+      const a = str.match(/^\s*/)[0],
+        z = str.match(/\s*$/)[0];
+      c = a + o.trim() + z;
+      if (T2C.size > 4000) T2C.clear();
+      T2C.set(str, c);
+      return c;
+    }
+    const SKIPT = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1 };
+    function trNode(n) {
+      const v = n.nodeValue;
+      if (!v || n.__en === v || !CJKRE.test(v)) return;
+      const o = t2(v);
+      n.__zh = v;
+      n.__en = o;
+      n.nodeValue = o;
+    }
+    const ATTR = ['placeholder', 'title', 'alt'];
+    function trEl(e) {
+      for (const a of ATTR) {
+        const v = e.getAttribute && e.getAttribute(a);
+        if (v && CJKRE.test(v)) {
+          e['__zh_' + a] = v;
+          e.setAttribute(a, t2(v));
+        }
+      }
+    }
+    function trTree(root) {
+      if (LANG != 'en' || !root) return;
+      if (root.nodeType == 3) return trNode(root);
+      if (root.nodeType != 1 || SKIPT[root.tagName]) return;
+      trEl(root);
+      const w = document.createTreeWalker(root, 5, { acceptNode: (x) => (x.nodeType == 1 && SKIPT[x.tagName] ? 2 : 1) });
+      let x;
+      while ((x = w.nextNode())) {
+        if (x.nodeType == 3) trNode(x);
+        else trEl(x);
+      }
+    }
+    function trRestore() {
+      const w = document.createTreeWalker(document.body, 5);
+      let x;
+      while ((x = w.nextNode())) {
+        if (x.nodeType == 3) {
+          if (x.__zh && x.nodeValue === x.__en) {
+            x.nodeValue = x.__zh;
+          }
+          x.__zh = x.__en = undefined;
+        } else
+          for (const a of ATTR)
+            if (x['__zh_' + a]) {
+              x.setAttribute(a, x['__zh_' + a]);
+              x['__zh_' + a] = undefined;
+            }
+      }
+    }
+    new MutationObserver((ms) => {
+      if (LANG != 'en') return;
+      for (const m of ms) {
+        if (m.type == 'childList') m.addedNodes.forEach(trTree);
+        else if (m.type == 'characterData') trNode(m.target);
+        else if (m.type == 'attributes') trEl(m.target);
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR });
+    ['confirm', 'alert', 'prompt'].forEach((k) => {
+      const o = window[k];
+      window[k] = (m, d) => o.call(window, t2(String(m)), d);
+    });
+    function lgbShow(v) {
+      const b = $('lgb');
+      if (b) b.style.display = v ? 'block' : 'none';
+    }
+    function setLang(l) {
+      LANG = l || (LANG == 'en' ? 'zh' : 'en');
+      LS.s('lang', LANG);
+      document.documentElement.lang = LANG == 'en' ? 'en' : 'zh-CN';
+      if (LANG == 'zh') trRestore();
+      stNames();
+      head.last = null;
+      R.last = null;
+      if (me) {
+        paint(true);
+        codeBox.v = '';
+      } else auth();
+      trTree(document.body);
+      document.title = LANG == 'en' ? 'Stock Tycoon' : '股市大亨';
+      const b = $('lgb');
+      if (b) b.textContent = LANG == 'en' ? '中文' : 'EN';
+    }
+    document.documentElement.lang = LANG == 'en' ? 'en' : 'zh-CN';
+    if (LANG == 'en') {
+      document.title = 'Stock Tycoon';
+      setTimeout(() => {
+        trTree(document.body);
+        const b = $('lgb');
+        if (b) b.textContent = '中文';
+      }, 0);
+    }
     
     /* ---------- 17. 启动 ---------- */
     (async () => {
