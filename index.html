@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh"><head><meta charset="utf-8"><title>股市大亨 v1.05 联网版</title>
+<html lang="zh"><head><meta charset="utf-8"><title>股市大亨 v1.06 联网版</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--ac:#38bdf8;--up:#ef4444;--dn:#22c55e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -168,7 +168,7 @@ $('app').innerHTML=`<div class=tabs>${TB.map(([k,n])=>`<button class="${k==tab?'
 const n=document.querySelector('.sc');if(n)n.scrollTop=st;if(tab=='m')draw()}
 
 // ===== v1.05：找回密码 / 恢复码 / 删除账号 =====
-function auth(){$('hd').innerHTML='';$('app').innerHTML=`<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.05</h2><input id=un placeholder="用户名（2-12位中英文数字）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><button class=off style="width:100%;margin:6px 0 0" onclick=fp()>忘记密码？</button><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20。注册后会给你一个恢复码，请务必保存。</p></div>`}
+function auth(){$('hd').innerHTML='';$('app').innerHTML=`<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.06</h2><input id=un placeholder="用户名（2-12位中英文数字）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><button class=off style="width:100%;margin:6px 0 0" onclick=fp()>忘记密码？</button><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20。注册后会给你一个恢复码，请务必保存。</p></div>`}
 function fp(){$('app').innerHTML=`<div class=c style="max-width:360px;margin:60px auto"><h2>🔑 找回密码</h2><input id=un placeholder="用户名"><input id=rc placeholder="恢复码（如 A1B2-C3D4-E5F6）"><input id=np type=password placeholder="新密码（至少6位）"><button style="width:100%" onclick=rs()>重置密码</button><button class=off style="width:100%;margin:6px 0 0" onclick=auth()>返回登录</button><p class=m>恢复码在注册时给过你，或登录后在「账号」页生成。连续输错5次会锁定15分钟。</p></div>`}
 async function rs(){const r=await sb.rpc('reset_password',{p_username:$('un').value.trim(),p_code:$('rc').value.trim(),p_new:$('np').value});if(r.error)return msg(r.error.message);msg(r.data);if(/成功/.test(r.data))auth()}
 async function au(reg){const n=$('un').value.trim(),p=$('pw').value;if(!/^[\w\u4e00-\u9fa5]{2,12}$/.test(n)||p.length<6)return msg('用户名2-12位，密码至少6位');
@@ -181,6 +181,117 @@ async function dacc(){const p=$('dp').value;if(!p)return msg('请输入密码');
 const r=await sb.rpc('delete_account',{p_password:p});if(r.error)return msg(r.error.message);if(r.data!='ok')return msg(r.data);
 await sb.auth.signOut();me=null;closeT();ap();head();auth();msg('账号已删除')}
 V.u=()=>`<div class=c><b>👤 账号</b><p class=m>用户名：${me.username}</p></div><div class=c><b>🔑 恢复码</b><p class=m>忘记密码时用它重置。重新生成后旧恢复码作废，请保存好。</p><button onclick=mrc()>生成 / 重新生成恢复码</button></div><div class=c><b style="color:var(--up)">⚠️ 删除账号</b><p class=m>永久删除账号及全部资产、持仓、合约和记录，无法恢复。需要输入密码确认。</p><input id=dp type=password placeholder="输入密码确认"><button class=bu style="width:100%" onclick=dacc()>永久删除账号</button></div>`;
+
+// ===== v1.06：音效 / 背景音乐（可上传）/ 自动买卖（止损止盈等）=====
+const LS={g(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},s(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let AC=null,GEN=null,MG=0,sfxOn=LS.g('sfx',1),musOn=LS.g('mus',0),vol=LS.g('vol',.6),mvol=LS.g('mvol',.4),msrc=LS.g('msrc','gen'),mfile=null,mfurl='',AR=[],CR={},ARu=null,ARb=0,LQ=null;
+const AU=new Audio();AU.loop=true;
+document.head.insertAdjacentHTML('beforeend','<style>select{width:100%;padding:9px;margin:4px 0;border-radius:8px;border:1px solid #8884;background:var(--card);color:var(--tx)}#mb{position:fixed;left:10px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:42px;height:42px;padding:0;margin:0;border-radius:50%;font-size:20px;background:#000a;z-index:4}</style>');
+document.body.insertAdjacentHTML('beforeend','<button id=mb onclick=tgM()></button>');
+// ---- 音效（WebAudio 合成，无需音频文件）----
+function ac(){if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state=='suspended')AC.resume();return AC}
+function tn(fr,t0,d,type,g){const a=ac();if(!a)return;const o=a.createOscillator(),G=a.createGain(),s=a.currentTime+t0;o.type=type||'sine';o.frequency.value=fr;G.gain.setValueAtTime(0,s);G.gain.linearRampToValueAtTime(g*vol,s+.01);G.gain.exponentialRampToValueAtTime(.0001,s+d);o.connect(G);G.connect(a.destination);o.start(s);o.stop(s+d+.05)}
+const SF={
+buy(){tn(988,0,.09,'square',.12);tn(1319,.09,.3,'square',.12)},
+sell(){[1319,1568,2093].forEach((q,i)=>tn(q,i*.07,.14,'triangle',.25));tn(2637,.22,.4,'sine',.15)},
+ex(){[1047,1319,1568,2093,2637,3136].forEach((q,i)=>tn(q,i*.07,.35,'sine',.22));for(let i=0;i<10;i++)tn(1800+Math.random()*1800,.5+i*.06,.12,'triangle',.12)},
+claim(){[523,659,784,1047].forEach((q,i)=>tn(q,i*.12,.3,'square',.1));tn(1047,.5,.6,'triangle',.2)},
+ok(){tn(880,0,.12,'sine',.2)},
+err(){tn(180,0,.25,'sawtooth',.15);tn(140,.12,.3,'sawtooth',.15)},
+news(){[880,660,880,660].forEach((q,i)=>tn(q,i*.14,.12,'square',.1))},
+boom(){tn(110,0,.6,'sawtooth',.3);tn(70,.08,.8,'square',.25)},
+auto(){tn(784,0,.1,'triangle',.25);tn(988,.1,.1,'triangle',.25);tn(1319,.2,.25,'triangle',.25)},
+click(){tn(700,0,.03,'square',.04)}};
+function sfx(n,force){if(!sfxOn&&!force)return;try{(SF[n]||SF.ok)()}catch(e){}}
+const SFX_MAP={exchange_diamonds:'ex',claim_weekly_reward:'claim',claim_income:'claim',open_contract:'buy',close_contract:'sell',buy_asset:'buy',sell_asset:'sell'};
+async function rp(fn,args,ok){const r=await sb.rpc(fn,args);if(r.error){sfx('err');return msg(er(r.error))}sfx(SFX_MAP[fn]||'ok');msg(typeof r.data=='string'?r.data:typeof r.data=='number'?ok+' 💎'+r.data:ok);await ld();R()}
+async function trd(s,q){q=Math.floor(q);if(!(q>0)){sfx('err');return msg('请输入有效数量')}const r=await sb.rpc('trade',{p_symbol:sel,p_side:s?'buy':'sell',p_qty:q});if(r.error){sfx('err');return msg(er(r.error))}sfx(s?'buy':'sell');msg((s?'买入':'卖出')+' '+q+' 股成功');tq=0;await ld()}
+async function clr(){for(const h of Object.values(HD))await sb.rpc('trade',{p_symbol:h.symbol,p_side:'sell',p_qty:h.qty});sfx('sell');msg('已全部清仓');await ld();R()}
+const sn0=shNews;shNews=function(){const v=$('nw').style.display=='flex',n=nq.length;sn0();if(!v&&nq.length<n)sfx('news')};
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('button'))sfx('click')});
+// ---- 背景音乐：内置轻音乐（合成）或上传自己的音乐（存在本机浏览器）----
+const IDB={o(){return new Promise((ok,no)=>{try{const q=indexedDB.open('stockgame',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}})},
+async get(k){try{const d=await this.o();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}},
+async set(k,v){try{const d=await this.o();await new Promise(r=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=()=>r();t.onerror=()=>r()})}catch(e){}}};
+function genStart(){const a=ac();if(!a||GEN)return;const mg=a.createGain();mg.gain.value=.35*mvol;mg.connect(a.destination);
+const ch=[[220,261.63,329.63],[174.61,220,261.63],[130.81,164.81,196],[196,246.94,293.66]],bs=[55,43.65,65.41,49],sp=60/84/2;let step=0,next=a.currentTime+.1;
+const note=(fr,t,d,type,g)=>{const o=a.createOscillator(),G=a.createGain();o.type=type;o.frequency.value=fr;G.gain.setValueAtTime(0,t);G.gain.linearRampToValueAtTime(g,t+.02);G.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(G);G.connect(mg);o.start(t);o.stop(t+d+.05)};
+const id=setInterval(()=>{while(next<a.currentTime+.3){const bar=Math.floor(step/8)%4,i=step%8,c=ch[bar];
+if(i==0){c.forEach(q=>note(q,next,sp*7,'sine',.05));note(bs[bar],next,sp*3.5,'triangle',.18)}
+if(i==4)note(bs[bar],next,sp*3,'triangle',.12);
+if(i%2==0||i==3)note(c[(i>>1)%3]*2,next,sp*1.8,'triangle',.07);
+step++;next+=sp}},100);GEN={id,mg}}
+function genStop(){if(!GEN)return;clearInterval(GEN.id);GEN.mg.gain.value=0;try{GEN.mg.disconnect()}catch(e){}GEN=null}
+function mbU(){const b=$('mb');if(b)b.textContent=musOn?'🎵':'🔇'}
+function musUpdate(){genStop();AU.pause();mbU();if(!musOn||!MG)return;
+if(msrc=='file'&&mfurl){if(AU.dataset.u!=mfurl){AU.src=mfurl;AU.dataset.u=mfurl}AU.volume=mvol;AU.play().catch(()=>msg('音乐无法播放，请换一个文件'))}else genStart()}
+function tgM(){musOn=musOn?0:1;LS.s('mus',musOn);MG=1;musUpdate();if(tab=='o')R()}
+function tgS(){sfxOn=sfxOn?0:1;LS.s('sfx',sfxOn);sfx('ok');R()}
+function smu(k){if(k=='file'&&!mfurl)return msg('请先上传音乐');msrc=k;LS.s('msrc',k);if(!musOn){musOn=1;LS.s('mus',1)}MG=1;musUpdate();R()}
+async function upM(el){const x=el.files[0];if(!x)return;if(!/^audio\//.test(x.type)&&!/\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(x.name))return msg('请选择音频文件');if(x.size>30e6)return msg('文件太大（上限30MB）');
+await IDB.set('music',{blob:x,name:x.name});mfile={blob:x,name:x.name};if(mfurl)URL.revokeObjectURL(mfurl);mfurl=URL.createObjectURL(x);msrc='file';LS.s('msrc','file');musOn=1;LS.s('mus',1);MG=1;musUpdate();msg('已设置背景音乐');R()}
+document.addEventListener('pointerdown',()=>{if(!MG){MG=1;ac();if(musOn)musUpdate()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){genStop();AU.pause()}else if(musOn&&MG)musUpdate()});
+IDB.get('music').then(v=>{if(v&&v.blob){mfile=v;mfurl=URL.createObjectURL(v.blob);if(msrc=='file')musUpdate()}else if(msrc=='file'){msrc='gen';LS.s('msrc','gen')}});
+mbU();
+V.o=()=>`<div class=c><b>🔊 音效</b> <span class=m>买入/卖出/兑换/奖励/新闻/爆仓/自动单</span><div class=r><button class="${sfxOn?'on':'off'}" onclick=tgS()>${sfxOn?'音效：开':'音效：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${vol}" oninput="vol=+this.value;LS.s('vol',vol)" style="padding:0"><div class=r><button class=off onclick="sfx('buy',1)">买入</button><button class=off onclick="sfx('sell',1)">卖出</button><button class=off onclick="sfx('ex',1)">兑换</button><button class=off onclick="sfx('claim',1)">奖励</button></div></div>
+<div class=c><b>🎵 背景音乐</b><div class=r><button class="${musOn?'on':'off'}" onclick=tgM()>${musOn?'音乐：开':'音乐：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${mvol}" oninput="mvol=+this.value;LS.s('mvol',mvol);AU.volume=mvol;if(GEN)GEN.mg.gain.value=.35*mvol" style="padding:0"><div class=r><button class="${msrc=='gen'?'on':'off'}" onclick="smu('gen')">内置轻音乐</button><button class="${msrc=='file'?'on':'off'}" onclick="smu('file')">我的音乐</button></div><p class=m>当前：${msrc=='file'&&mfile?mfile.name:'内置轻音乐'}</p><input id=mf type=file accept="audio/*" onchange="upM(this)" style="display:none"><button style="width:100%" onclick="$('mf').click()">📁 上传我的音乐（mp3 / m4a / wav，≤30MB）</button><p class=m>上传的音乐只保存在这台设备的浏览器里，不会上传到服务器；换设备需重新上传。</p></div>`;
+// ---- 自动买卖：止损 / 止盈 / 低价买入 / 突破买入 / 移动止损 + 合约止损止盈 ----
+function arLoad(){if(me&&ARu!=me.id){ARu=me.id;AR=LS.g('ar_'+me.id,[]);CR=LS.g('cr_'+me.id,{})}}
+const arLab=r=>{const q=r.qty?r.qty+'股':'全部';return r.k=='tr'?`${r.sym} 移动止损：从最高 $${f(r.peak,2)} 回落${r.pct}% → 卖出${q}`:`${r.sym} 价格${r.cond=='le'?'≤':'≥'}$${f(r.price,2)} → ${r.side=='sell'?'卖出':'买入'}${q}`};
+function arPx(){const s=$('ar_s');if(!s)return;const h=HD[s.value];$('ar_c').textContent='$'+f(px(s.value),2);$('ar_h').textContent=h?h.qty+' 股':'无'}
+function arTy(){const t=$('ar_t').value;$('ar_p').placeholder=t=='tr'?'回落百分比，如 5 表示回落5%':'触发价格';$('ar_q').placeholder=(t=='bd'||t=='bu')?'买入数量（必填）':'卖出数量（留空=全部）'}
+function arAdd(){arLoad();const sym=$('ar_s').value,t=$('ar_t').value,v=+$('ar_p').value,q=Math.floor(+$('ar_q').value||0),p=px(sym);
+if(!(v>0))return msg('请输入触发价或百分比');if((t=='bd'||t=='bu')&&q<1)return msg('买入需填写数量');
+const r={id:Date.now(),sym,qty:q};
+if(t=='tr'){if(v>=100)return msg('回落百分比需小于100');Object.assign(r,{k:'tr',side:'sell',pct:v,peak:p})}
+else{const cond=(t=='sl'||t=='bd')?'le':'ge';if(cond=='le'&&v>=p)return msg('触发价需低于现价');if(cond=='ge'&&v<=p)return msg('触发价需高于现价');Object.assign(r,{k:'p',side:(t=='sl'||t=='tp')?'sell':'buy',cond,price:v})}
+AR.push(r);LS.s('ar_'+me.id,AR);sfx('ok');msg('自动单已添加');R()}
+function arQ(pct){arLoad();const sym=$('ar_s').value,h=HD[sym];if(!h||!h.qty)return msg('没有持仓');const p=px(sym);
+AR.push({id:Date.now(),sym,qty:0,k:'p',side:'sell',cond:pct<0?'le':'ge',price:Math.round(p*(1+pct/100)*100)/100});LS.s('ar_'+me.id,AR);sfx('ok');msg(pct<0?'止损单已添加':'止盈单已添加');R()}
+function arDel(id){AR=AR.filter(a=>a.id!=id);LS.s('ar_'+me.id,AR);R()}
+function crSet(id){arLoad();const sl=+$('csl'+id).value||0,tp=+$('ctp'+id).value||0;if(sl<0||sl>=100)return msg('止损亏损需在 0-99 之间');if(tp<0)return msg('止盈需大于0');
+if(!sl&&!tp)delete CR[id];else CR[id]={sl,tp};LS.s('cr_'+me.id,CR);sfx('ok');msg(sl||tp?'合约止损止盈已设置':'已取消');R()}
+V.t=()=>{arLoad();const op=CT.filter(c=>c.status=='open'),ty=[['sl','🛑 止损卖出（价格≤触发价）'],['tp','🎯 止盈卖出（价格≥触发价）'],['bd','📉 低价买入（价格≤触发价）'],['bu','📈 突破买入（价格≥触发价）'],['tr','🪢 移动止损（从最高点回落X%）']];
+return `<div class=c><b>🤖 自动买卖</b><p class=m>⚠️ 仅在本页面保持打开时才会执行（每3秒检查一次）。关闭网页或锁屏期间不会触发；新闻造成价格瞬间跳变时，可能以更差的价格成交。</p>
+<select id=ar_s onchange="arPx()">${ST.map(s=>`<option value="${s.symbol}" ${s.symbol==sel?'selected':''}>${s.symbol} ${s.name}</option>`).join('')}</select>
+<div class=m>现价 <b id=ar_c></b> · 持有 <span id=ar_h></span></div>
+<select id=ar_t onchange="arTy()">${ty.map(t=>`<option value="${t[0]}">${t[1]}</option>`).join('')}</select>
+<input id=ar_p type=number step=any placeholder="触发价格"><input id=ar_q type=number placeholder="卖出数量（留空=全部）">
+<button style="width:100%" onclick=arAdd()>添加自动单</button>
+<div class=m style="margin-top:6px">一键设置（对所选股票的全部持仓，相对现价）：</div>
+<div class=r><button class=bd onclick="arQ(-5)">止损−5%</button><button class=bd onclick="arQ(-10)">止损−10%</button><button class=bu onclick="arQ(10)">止盈+10%</button><button class=bu onclick="arQ(20)">止盈+20%</button></div>
+<p class=m>同一只股票的“全部卖出”类自动单，其中一个触发后，其余的会一并取消。</p></div>
+<div class="c"><b>生效中的自动单</b><table>${AR.map(r=>`<tr><td>${arLab(r)}<td><button class=off onclick="arDel(${r.id})" style="padding:4px 8px;margin:0">删除</button></tr>`).join('')||'<tr><td>暂无</tr>'}</table></div>
+<div class=c><b>⚡ 合约止损 / 止盈</b><p class=m>按「占保证金的盈亏%」触发。例：止损填50 = 亏掉保证金50%时自动平仓；止盈填100 = 赚到100%时平仓。高杠杆价格波动很小就会爆仓，止损请设得比爆仓线更近。</p>${op.map(c=>{const r=CR[c.id]||{};return `<div style="border-top:1px solid #8882;padding:6px 0"><b>${c.symbol}</b> <span class="${c.side=='long'?'u':'d'}">${c.side=='long'?'多':'空'}${c.lev}x</span> <span id="cg${c.id}"></span><div class=r><input id="csl${c.id}" type=number placeholder="止损亏%" value="${r.sl||''}"><input id="ctp${c.id}" type=number placeholder="止盈赚%" value="${r.tp||''}"><button onclick="crSet(${c.id})">设置</button></div></div>`}).join('')||'<p class=m>暂无持仓合约</p>'}</div>`};
+function tUpd(){arPx();CT.filter(c=>c.status=='open').forEach(c=>{const e=$('cg'+c.id);if(!e)return;const g=c.lev*(c.side=='long'?1:-1)*(px(c.symbol)/c.entry-1)*100;e.textContent=(g>=0?'+':'')+f(g,1)+'%';e.className=g>=0?'u':'d'})}
+async function auto(){if(!me||ARb||!ST.length)return 0;ARb=1;let ex=0;try{arLoad();
+const op=CT.filter(c=>c.status=='open');let d=0;
+for(const k of Object.keys(CR))if(!op.find(c=>c.id==k)){delete CR[k];d=1}
+if(d)LS.s('cr_'+me.id,CR);
+for(const c of op){const r=CR[c.id];if(!r)continue;const g=c.lev*(c.side=='long'?1:-1)*(px(c.symbol)/c.entry-1)*100;
+if((r.sl&&g<=-r.sl)||(r.tp&&g>=r.tp)){delete CR[c.id];LS.s('cr_'+me.id,CR);const x=await sb.rpc('close_contract',{p_id:c.id});
+if(x.error){sfx('err');msg(er(x.error))}else{ex=1;sfx('auto');msg(`⚡ 合约自动${g>=0?'止盈':'止损'}平仓 ${c.symbol} ${f(g,1)}%`)}}}
+let dirty=0;
+for(const r of AR.slice()){if(!AR.find(a=>a.id==r.id))continue;const p=px(r.sym);if(!p)continue;let hit;
+if(r.k=='tr'){if(p>r.peak){r.peak=p;dirty=1}hit=p<=r.peak*(1-r.pct/100)}else hit=r.cond=='le'?p<=r.price:p>=r.price;
+if(!hit)continue;
+const h=HD[r.sym];let q=r.qty;
+if(r.side=='sell'){const have=h?h.qty:0;if(!q||q>have)q=have;if(!r.qty)AR=AR.filter(a=>!(a.sym==r.sym&&a.side=='sell'&&!a.qty))}else{q=Math.min(q,Math.floor(me.cash/p));AR=AR.filter(a=>a.id!=r.id)}
+dirty=1;
+if(!(q>0)){sfx('err');msg('⚠️ 自动单未执行（'+r.sym+(r.side=='sell'?'无持仓':'资金不足')+'）');continue}
+const x=await sb.rpc('trade',{p_symbol:r.sym,p_side:r.side,p_qty:q});
+if(x.error){sfx('err');msg(er(x.error))}else{ex=1;if(r.side=='buy')me.cash-=q*p;sfx('auto');msg(`⚡ 自动${r.side=='sell'?'卖出':'买入'} ${r.sym} ${q}股 @${f(p,2)}`)}}
+if(dirty)LS.s('ar_'+me.id,AR)}finally{ARb=0}return ex}
+const ld0=ld;
+ld=async function(){await ld0();if(!me)return;
+const L=CT.filter(c=>c.status=='liquidated').map(c=>c.id);if(LQ===null)LQ=new Set(L);else L.forEach(i=>{if(!LQ.has(i)){LQ.add(i);sfx('boom');msg('💥 合约爆仓')}});
+if(await auto())await ld0();
+if(tab=='t')tUpd()};
+R=function(){if(!me){auth();return}const mw=WK.find(x=>x.username==me.username),bad=mw&&mw.rnk<=10&&!mw.claimed?'🔴':'',
+TB=[['m','行情'],['n','新闻'],['p','持仓'],['l','合约'],['a','资产'],['t','自动'],['b','排行'+bad],['h','历史'],['u','账号'],['s','商城'],['x','转账'],['o','设置']],o=document.querySelector('.sc'),st=o?o.scrollTop:0;
+$('app').innerHTML=`<div class=tabs>${TB.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('')}</div>`+V[tab]();
+const n=document.querySelector('.sc');if(n)n.scrollTop=st;if(tab=='m')draw();if(tab=='t'){arTy();tUpd()}};
 
 (async()=>{ap();const s=(await sb.auth.getSession()).data.session;if(s)start();else auth()})();
 setInterval(ld,3000);
