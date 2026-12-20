@@ -777,6 +777,10 @@
           }
         });
       }
+      if (tab == 'z' && !BACbusy) {
+        const r2 = await sb.rpc('bac_state');
+        if (r2.data && !BACbusy) BAC = r2.data;
+      }
       if (tab == 'z' && !BJbusy) {
         const r = await sb.rpc('bj_state');
         if (r.data && !BJbusy) {
@@ -1015,6 +1019,7 @@
       open_contract: 'buy',
       close_contract: 'sell',
       close_contract_part: 'sell',
+      bac_deal: 'buy',
       bj_deal: 'buy',
       buy_asset: 'buy',
       buy_asset_v2: 'buy',
@@ -1366,7 +1371,7 @@
       BJbet = Math.max(100, Math.min(5e6, Math.floor(n)));
       R(true);
     };
-    V.z = () => {
+    V.bj = () => {
       const B = BJ || { phase: 'none', bal: me.cash },
         ph = B.phase,
         bal = +me.cash,
@@ -1412,6 +1417,146 @@
     • <b>投降 Surrender</b>：第一手牌第一个动作可投降，退回一半本金（庄家有 Blackjack 时不能投降）。<br>
     • 下注 $100 – $5,000,000。游戏币是虚拟的，仅供娱乐。</div></details></div>`;
     };
+    /* ---------- 🌙☀️ 百家乐 ---------- */
+    let BAC = null,
+      BACb = {},
+      BACchip = 1000,
+      BACbusy = false,
+      BACanim = false,
+      CG = 'bj';
+    const BAK = [
+      ['player', '闲 Player', '1:1', 'bu'],
+      ['banker', '庄 Banker', '0.95:1', 'bd'],
+      ['tie', '和 Tie', '8:1', ''],
+      ['ppair', '闲对', '11:1', ''],
+      ['bpair', '庄对', '11:1', ''],
+      ['moon', '🌙 月亮', '30:1', ''],
+      ['sun', '☀️ 太阳', '40:1', ''],
+    ];
+    const bacTot = () => Object.values(BACb).reduce((a, b) => a + b, 0);
+    const bacAdd = (k) => {
+      BACb[k] = Math.min(5e6, (BACb[k] || 0) + BACchip);
+      R(true);
+    };
+    const bacClr = () => {
+      BACb = {};
+      R(true);
+    };
+    const bacChip = (n) => {
+      BACchip = n;
+      R(true);
+    };
+    const bacRep = () => {
+      if (BAC && BAC.last) {
+        BACb = { ...BAC.last.bets };
+        Object.keys(BACb).forEach((k) => {
+          if (!BACb[k]) delete BACb[k];
+        });
+        R(true);
+      }
+    };
+    const bacSw = (g) => {
+      CG = g;
+      go('z');
+    };
+    async function bacDeal() {
+      if (BACbusy) return;
+      if (!(bacTot() > 0)) return msg('请先下注（点上面的区域）');
+      BACbusy = true;
+      try {
+        const r = await sb.rpc('bac_deal', { p_bets: BACb });
+        if (r.error) {
+          sfx('err');
+          msg(er(r.error));
+          return;
+        }
+        BAC = r.data;
+        me.cash = r.data.bal;
+        BACanim = true;
+        clearTimeout(bacDeal.t);
+        bacDeal.t = setTimeout(() => (BACanim = false), 900);
+        const l = BAC.last;
+        sfx(l.net > 0 ? 'claim' : l.net < 0 ? 'sell' : 'ok');
+        R(true);
+        ld('mid');
+      } finally {
+        BACbusy = false;
+      }
+    }
+    const bacCards = (cs) =>
+      cs
+        .map((c) => {
+          const su = Math.floor(c / 13);
+          return `<div class="pk${su == 1 || su == 2 ? ' rd' : ''}${BACanim ? ' nw' : ''}"><b>${RK[c % 13]}</b><i>${SU[su]}</i><u>${SU[su]}</u></div>`;
+        })
+        .join('');
+    function bacRes(l) {
+      const w = l.win,
+        o = [];
+      const add = (k, nm, v) => {
+        const b = l.bets[k] || 0;
+        if (b) o.push(`<tr><td>${nm}<td>$${f(b)}<td class="${v > 0 ? 'u' : v < 0 ? 'd' : ''}">${v > 0 ? '+' : ''}${f(v)}</tr>`);
+      };
+      const b = l.bets;
+      add('player', '闲 Player', w == 'P' ? b.player : w == 'T' ? 0 : -b.player);
+      add('banker', '庄 Banker', w == 'B' ? b.banker * 0.95 : w == 'T' ? 0 : -b.banker);
+      add('tie', '和 Tie', w == 'T' ? b.tie * 8 : -b.tie);
+      add('ppair', '闲对', l.pp ? b.ppair * 11 : -b.ppair);
+      add('bpair', '庄对', l.bp ? b.bpair * 11 : -b.bpair);
+      add('moon', '🌙 月亮', l.moon ? b.moon * 30 : -b.moon);
+      add('sun', '☀️ 太阳', l.sun ? b.sun * 40 : -b.sun);
+      return `<table>${o.join('')}</table>`;
+    }
+    V.bac = () => {
+      const B = BAC || { bal: me.cash, hist: '', rounds: 0, net_total: 0 },
+        l = B.last,
+        bal = +me.cash,
+        tot = bacTot();
+      const WN = { P: ['闲家赢', '#60a5fa'], B: ['庄家赢', '#f87171'], T: ['和局', '#4ade80'] };
+      const felt = l
+        ? `<div class=felt>
+    <div class=bjr><div class=m>闲 Player <b style="color:#fff;font-size:18px">${l.pt}</b>${l.pp ? ' · 闲对' : ''}</div><div class=pks>${bacCards(l.p)}</div></div>
+    <div class=bjr><div class=m>庄 Banker <b style="color:#fff;font-size:18px">${l.bt}</b>${l.bp ? ' · 庄对' : ''}</div><div class=pks>${bacCards(l.b)}</div></div>
+    <div class=bjres style="color:${WN[l.win][1]}">${WN[l.win][0]}${l.moon ? ' 🌙月亮！' : ''}${l.sun ? ' ☀️太阳！' : ''}</div></div>
+    <div class=c><b class="${l.net > 0 ? 'u' : l.net < 0 ? 'd' : ''}">本局 ${l.net > 0 ? '赢 +' : l.net < 0 ? '输 -' : '持平 '}$${f(Math.abs(l.net))}</b>${bacRes(l)}</div>`
+        : '<div class=felt><div class=bjr style="text-align:center;opacity:.85">🌙 请下注，点下面的区域 ☀️</div></div>';
+      const area = (a) =>
+        `<button class="${BACb[a[0]] ? 'on' : 'off'}" style="margin:0;padding:10px 2px;line-height:1.25" onclick="bacAdd('${a[0]}')">${a[1]}<br><span class=m>${a[2]}</span><br><b>${BACb[a[0]] ? '$' + f(BACb[a[0]]) : '&nbsp;'}</b></button>`;
+      const hist = (B.hist || '').split('');
+      const cols = [];
+      for (let i = 0; i < hist.length; i += 6) cols.push(hist.slice(i, i + 6));
+      const CL = { P: '#3b82f6', B: '#ef4444', T: '#22c55e' };
+      const plate = hist.length
+        ? `<div style="display:flex;gap:3px;overflow-x:auto;padding:4px 0;direction:rtl">${cols
+            .reverse()
+            .map(
+              (c) =>
+                `<div style="display:flex;flex-direction:column;gap:3px;direction:ltr">${c.map((x) => `<span style="width:22px;height:22px;border-radius:50%;background:${CL[x]};color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center">${x}</span>`).join('')}</div>`,
+            )
+            .join('')}</div>`
+        : '<p class=m>暂无记录</p>';
+      return `<div class=c><b>🌙 赌场 · 百家乐 Baccarat ☀️</b><br><span class=m>余额 $${f(bal)} · 已玩 ${f(B.rounds)} 局 · 累计 <span class="${B.net_total >= 0 ? 'u' : 'd'}">${B.net_total >= 0 ? '+' : ''}${f(B.net_total)}</span></span></div>
+    ${felt}
+    <div class=c><b>下注</b> <span class=m>先选筹码，再点区域加注（每项最多 $5,000,000）</span>
+    <div class=r style="margin:6px 0;flex-wrap:wrap">${[100, 1000, 10000, 100000, 1000000].map((n) => `<button class="${BACchip == n ? 'on' : 'off'}" style="padding:7px 4px;margin:2px;flex:1 0 15%" onclick="bacChip(${n})">${n >= 1e6 ? '1M' : n >= 1e3 ? n / 1e3 + 'K' : n}</button>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${BAK.slice(0, 3).map(area).join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px">${BAK.slice(3).map(area).join('')}</div>
+    <div class=r style="margin-top:8px"><button class=off onclick=bacClr()>清除</button><button class=off onclick=bacRep() ${l ? '' : 'disabled'}>重复上局</button></div>
+    <button class="bu wide" style="font-size:17px" onclick=bacDeal() ${tot > bal || !tot ? 'disabled' : ''}>🎴 发牌　总下注 $${f(tot)}</button></div>
+    <div class=c><b>📊 路单</b> <span class=m>🔵闲 🔴庄 🟢和（最近 ${hist.length} 局）</span>${plate}</div>
+    <div class=c><details><summary><b>📖 规则</b></summary><div class=m style="line-height:1.7;margin-top:6px">
+    • <b>8 副牌</b>。点数：A=1，2-9 为面值，10/J/Q/K=0，只算个位数（如 7+8=15 → 5 点）。比谁更接近 9。<br>
+    • 先各发两张牌：闲、庄任一方 <b>8 或 9 点（天牌）</b>，双方都不补牌。<br>
+    • 闲家：0-5 点补一张，6-7 点停牌。庄家：闲家没补牌时 0-5 点补牌；闲家补了牌，则按庄家点数和闲家第三张牌决定（庄 0-2 必补；3 点补，除非闲第三张是 8；4 点闲第三张 2-7 补；5 点闲第三张 4-7 补；6 点闲第三张 6-7 补；7 点停牌）。<br>
+    • <b>闲 Player</b> 赔 1:1 · <b>庄 Banker</b> 赔 0.95:1（收 5% 佣金）· <b>和 Tie</b> 赔 8:1（和局时押闲/庄退回本金）。<br>
+    • <b>闲对 / 庄对</b>：该方前两张牌同点数（如两张 K），赔 11:1。<br>
+    • <b>🌙 月亮</b>：闲家用<b>三张牌 8 点</b>赢了庄家，赔 <b>30:1</b>。<br>
+    • <b>☀️ 太阳</b>：庄家用<b>三张牌 7 点</b>赢了闲家，赔 <b>40:1</b>（闲家是 8、9 点天牌时庄不会补牌，所以不会出现）。<br>
+    • 其他情况押月亮/太阳都输。每项下注 $100 – $5,000,000，金币是虚拟的，仅供娱乐。</div></details></div>`;
+    };
+    V.z = () =>
+      `<div class=c><div class=r><button class="${CG == 'bj' ? 'on' : ''}" onclick="bacSw('bj')">🃏 21点</button><button class="${CG == 'bac' ? 'on' : ''}" onclick="bacSw('bac')">🌙 百家乐 ☀️</button></div></div>` +
+      (CG == 'bac' ? V.bac() : V.bj());
     const TABS = (bad) => [
       ['v', 'VIP'],
       ['m', '📈 行情', 1],
@@ -4368,6 +4513,57 @@
       'A 分牌后不能再分': 'Split Aces cannot be re-split',
       无效操作: 'Invalid action',
       '下注范围 100 – 5,000,000 金币': 'Bet must be 100 – 5,000,000 coins',
+      '🌙 百家乐 ☀️': '🌙 Baccarat ☀️',
+      百家乐: 'Baccarat',
+      '闲 Player': 'Player',
+      '庄 Banker': 'Banker',
+      '和 Tie': 'Tie',
+      '闲对 / 庄对': 'Player Pair / Banker Pair',
+      闲对: 'Player Pair',
+      庄对: 'Banker Pair',
+      '🌙 月亮': '🌙 Moon',
+      '☀️ 太阳': '☀️ Sun',
+      '月亮！': 'Moon!',
+      '太阳！': 'Sun!',
+      '请先下注（点上面的区域）': 'Place a bet first (tap an area above)',
+      闲家赢: 'Player wins',
+      庄家赢: 'Banker wins',
+      和局: 'Tie',
+      '请下注，点下面的区域': 'Place your bets, tap the areas below',
+      '赌场 · 百家乐 Baccarat': 'Casino · Baccarat',
+      余额: 'Balance',
+      '先选筹码，再点区域加注（每项最多': 'Pick a chip, then tap an area to add (max per bet',
+      清除: 'Clear',
+      重复上局: 'Repeat last',
+      '发牌　总下注': 'Deal　Total bet',
+      路单: 'Bead plate',
+      '局）': ' rounds)',
+      规则: 'Rules',
+      '🔵闲 🔴庄 🟢和（最近': '🔵 Player 🔴 Banker 🟢 Tie (last',
+      '。点数：A': '. Values: A',
+      '，2-9 为面值，10/J/Q/K': ', 2-9 face value, 10/J/Q/K',
+      '，只算个位数（如 7+8': ', only the last digit counts (e.g. 7+8',
+      '点）。比谁更接近 9。': ' → 5). Closest to 9 wins.',
+      '先各发两张牌：闲、庄任一方': 'Two cards each first: if either side has',
+      '或 9 点（天牌）': 'or 9 (a natural)',
+      '，双方都不补牌。': ', neither side draws.',
+      '闲家：0-5 点补一张，6-7 点停牌。庄家：闲家没补牌时 0-5 点补牌；闲家补了牌，则按庄家点数和闲家第三张牌决定（庄 0-2 必补；3 点补，除非闲第三张是 8；4 点闲第三张 2-7 补；5 点闲第三张 4-7 补；6 点闲第三张 6-7 补；7 点停牌）。':
+        'Player: draws on 0-5, stands on 6-7. Banker: if the Player stood, draws on 0-5; otherwise by the standard table (draws on 0-2; on 3 unless the Player third card is 8; on 4 if it is 2-7; on 5 if 4-7; on 6 if 6-7; stands on 7).',
+      '赔 1:1 ·': 'pays 1:1 ·',
+      '赔 0.95:1（收 5% 佣金）·': 'pays 0.95:1 (5% commission) ·',
+      '赔 8:1（和局时押闲/庄退回本金）。': 'pays 8:1 (on a tie, Player/Banker bets are returned).',
+      '：该方前两张牌同点数（如两张 K），赔 11:1。': ": that side's first two cards have the same rank (e.g. two Kings), pays 11:1.",
+      '：闲家用': ': Player wins with',
+      '三张牌 8 点': 'a three-card 8',
+      '赢了庄家，赔': 'against the Banker, pays',
+      '三张牌 7 点': 'a three-card 7',
+      '赢了闲家，赔': 'against the Player, pays',
+      '（闲家是 8、9 点天牌时庄不会补牌，所以不会出现）。':
+        ' (cannot happen when the Player has a natural 8 or 9, since the Banker does not draw).',
+      '其他情况押月亮/太阳都输。每项下注': 'Otherwise Moon/Sun bets lose. Each bet',
+      '，金币是虚拟的，仅供娱乐。': ', coins are virtual, for fun only.',
+      '每项下注 100 – 5,000,000 金币': 'Each bet must be 100 – 5,000,000 coins',
+      请先下注: 'Place a bet first',
     };
     
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
