@@ -130,7 +130,7 @@
     const esc = (s) =>
       String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     const em = (n) => 'u' + [...n].map((c) => c.codePointAt(0).toString(16).padStart(4, '0')).join('') + '@stockgame.app';
-    const rw = (r) => (r < 1 ? 0 : r <= 3 ? [100, 60, 30][r - 1] : r <= 10 ? 10 : 0);
+    const rw = (r) => (r < 1 ? 0 : r <= 3 ? [1000, 600, 300][r - 1] : r <= 10 ? 100 : 0);
     const er = (e) => {
       const m = e.message || '';
       return /duplicate/i.test(m) ? '本周奖励已领取' : /check|violat/i.test(m) ? '资金或钻石不足' : m;
@@ -169,9 +169,30 @@
       bg: { n: '汉堡派对', p: 150, v: ['#fff7d6', '#ffe08a', '#4a2c0a', '#e4572e', '#dc2626', '#15803d'], e: '🍔🍟🥤' },
       hw: { n: '万圣南瓜', p: 200, v: ['#1a0b2e', '#2e1a47', '#ffedd5', '#ea580c', '#fb923c', '#a3e635'], e: '🎃🦇🕸️' },
       bl: { n: '血月恐怖', p: 300, v: ['#0a0000', '#240606', '#fca5a5', '#b91c1c', '#ff3b3b', '#8a8a8a'], e: '🩸💀🕷️', f: 1 },
+      hny: { n: '家园·新年', p: 300, v: ['#450a0a', '#7f1d1d', '#fef3c7', '#f59e0b', '#fca5a5', '#fde68a'], e: '🧧🏮🎆🧨🐉' },
+      hxm: { n: '家园·圣诞节', p: 300, v: ['#0b1d3a', '#1e3a5f', '#eaf4ff', '#ef4444', '#fca5a5', '#93c5fd'], e: '❄️🎄🎁⛄🔔' },
+      hea: { n: '家园·复活节', p: 350, v: ['#fdf2f8', '#fbcfe8', '#4a2040', '#ec4899', '#e11d48', '#16a34a'], e: '🐰🥚🌷🐣🌸' },
+      htg: { n: '家园·感恩节', p: 350, v: ['#3b1d08', '#78350f', '#fef3c7', '#f59e0b', '#f87171', '#a3e635'], e: '🍂🦃🍁🌽🥧' },
+      hhw: { n: '家园·Halloween', p: 400, v: ['#1a0b2e', '#4c1d95', '#f3e8ff', '#a855f7', '#fb923c', '#a3e635'], e: '🎃🦇👻🕸️🕯️' },
+      hmn: { n: '家园·豪宅', p: 800, v: ['#f5f3ff', '#e0e7ff', '#312e81', '#6366f1', '#dc2626', '#16a34a'], e: '💎✨🍾👑🥂' },
       gh: { n: '幽灵墓园', p: 300, v: ['#0b1210', '#16221e', '#c7f9e0', '#059669', '#fca5a5', '#6ee7b7'], e: '👻🪦🕯️', f: 1 },
     };
-    const UFX = { d: 'u', cny: 'u', xm: 'd', tea: 'u', bg: 'd', hw: 'f', bl: 'd', gh: 'f' }; // 漂浮方向：上飘 / 下落 / 飘动
+    const UFX = {
+      d: 'u',
+      cny: 'u',
+      xm: 'd',
+      tea: 'u',
+      bg: 'd',
+      hw: 'f',
+      bl: 'd',
+      gh: 'f',
+      hny: 'u',
+      hxm: 'd',
+      hea: 'f',
+      htg: 'd',
+      hhw: 'f',
+      hmn: 'u',
+    }; // 漂浮方向：上飘 / 下落 / 飘动
     const ANIM = { u: 'fzU', d: 'fzD', f: 'fzF' };
     
     /* ---------- 3. 全局状态 ---------- */
@@ -194,7 +215,9 @@
       PT = {},
       VI = {}; // 碎片 / 保底 / VIP物品
     let CI = {},
-      HLD = []; // 公司信息 / 前五大股东
+      HLD = [],
+      CP = {},
+      CNW = {}; // 公司信息 / 前五大股东
     let EXO = [],
       EXM = [],
       EXR = []; // 交易所
@@ -479,7 +502,7 @@
     
     async function loadFast() {
       const T = TFS[tf];
-      const wantCandles = tab == 'm' && due('candle:' + sel + ':' + tf, tf < 2 ? 3000 : 12000, !CD.length);
+      const wantCandles = (tab == 'm' || tab == 'c') && due('candle:' + sel + ':' + tf, tf < 2 ? 3000 : 12000, !CD.length);
       const [b, n, k] = await Promise.all([
         sb.from('stocks').select(STOCK_COLS).order('symbol'),
         lastNews === null
@@ -602,11 +625,19 @@
         if (r.data) NW = r.data;
       }
       if (tab == 'c') {
-        const [r] = await Promise.all([sb.from('company_info').select('*'), lh()]);
+        const cs0 = csym;
+        const [r, , pf, nw] = await Promise.all([
+          sb.from('company_info').select('*'),
+          lh(),
+          Object.keys(CP).length ? Promise.resolve(null) : sb.from('company_profile').select('*'),
+          sb.from('news').select('*').eq('symbol', cs0).order('id', { ascending: false }).limit(15),
+        ]);
         if (r.data) {
           CI = {};
           r.data.forEach((x) => (CI[x.symbol] = x));
         }
+        if (pf && pf.data) pf.data.forEach((x) => (CP[x.symbol] = x));
+        if (nw && nw.data) CNW[cs0] = nw.data;
       }
       if (tab == 'e') await lex();
       if (tab == 's' || tab == 'v') await lhc();
@@ -671,6 +702,10 @@
     
     async function go(t) {
       tab = t;
+      if (t == 'c' && sel) {
+        csym = sel;
+        hldFor = '';
+      }
       R(true); // 先立即显示（用现有数据），再补取该页专属数据
       await ft();
       if (t == 'a') fragTick();
@@ -924,6 +959,7 @@
     <canvas id=cv></canvas>
     <button class=wide onclick="openT()">交易 ${esc(S.name)}</button>
     <button class="bu wide" onclick="go('l')">⚡ 合约 做多/做空（最高100倍）</button>
+    <button class="off wide" onclick="go('c')">🏢 公司资料 · 新闻</button>
     <p class=m>${hd ? `持有 ${f(hd.qty)} 股 · 成本 $${f(hd.avg_cost, 2)}` : '未持有'} · 列表涨跌 = 今日涨跌（相对昨日收盘，美东时间每天 0 点重新计算）</p></div>
     <div class="c sc"><table>${ST.map((s) => {
         const g = chg(s);
@@ -962,7 +998,7 @@
       const row = (x) =>
         `<tr class="${x.username == me.username ? 'on' : ''}" onclick="home('${esc(x.username)}')"><td>${x.rnk < 4 ? ['🥇', '🥈', '🥉'][x.rnk - 1] : x.rnk}<td>${esc(x.username)} ${x.vip == null ? '' : `<span class=badge>${vn(+x.vip)}</span>`} ${dot(x.username)}<td>${w ? (x.pct >= 0 ? '+' : '') + f(x.pct * 100, 2) + '%<br><span class=m>$' + f(x.total) + '</span>' : '$' + f(x.total)}</tr>`;
       return `<div class=c><div class=r><button class="${w ? '' : 'on'}" onclick="bd='g';go('b')">🌍 全球榜</button><button class="${w ? 'on' : ''}" onclick="bd='w';go('b')">📅 每周榜</button></div><table>${L.slice(0, 30).map(row).join('') || '<tr><td>暂无数据</tr>'}</table><p class=m>👆 点击玩家，查看 VIP 等级和他的家园 · 榜单每 30 秒更新一次</p></div>
-    <div class=c><b>🎁 每周排名奖励</b><p class=m>周榜第1名💎100 · 第2名💎60 · 第3名💎30 · 4-10名💎10 · 🔴可领取 🟢已领取</p>我的周榜排名：${wr ? '第 ' + wr + ' 名' : '暂无'}，可领 💎${d}<br><button onclick=claim() ${cl || !d ? 'disabled' : ''}>${cl ? '🟢 本周已领取' : d ? '🔴 领取奖励' : '未上榜'}</button><table>${RW.map((r) => `<tr><td>第${r.week}周<td>第${r.rnk}名<td>💎${r.diamonds}<td>${tm(r.created_at)}</tr>`).join('')}</table></div>`;
+    <div class=c><b>🎁 每周排名奖励</b><p class=m>周榜第1名💎1000 · 第2名💎600 · 第3名💎300 · 4-10名💎100 · 🔴可领取 🟢已领取</p>我的周榜排名：${wr ? '第 ' + wr + ' 名' : '暂无'}，可领 💎${d}<br><button onclick=claim() ${cl || !d ? 'disabled' : ''}>${cl ? '🟢 本周已领取' : d ? '🔴 领取奖励' : '未上榜'}</button><table>${RW.map((r) => `<tr><td>第${r.week}周<td>第${r.rnk}名<td>💎${r.diamonds}<td>${tm(r.created_at)}</tr>`).join('')}</table></div>`;
     };
     
     V.s =
@@ -1111,7 +1147,7 @@
       const nt = document.querySelector('.tabs');
       if (nt) nt.scrollLeft = sl;
       if (same) window.scrollTo(0, wy);
-      if (tab == 'm') draw();
+      if (tab == 'm' || tab == 'c') draw();
       if (tab == 't') {
         arTy();
         tUpd();
@@ -1683,9 +1719,33 @@
     <b>💹 回购股份（推高股价）</b> <span class=m>用自己的钱买入流通股，最多推高5% · 1小时一次</span><input id=cba type=number placeholder="回购金额（至少 $10,000）"><button class=bu style="width:100%" onclick=cBuy()>回购</button>
     <b>📉 增发新股（套现，股价下跌）</b> <span class=m>按95%市价发行，每增发1%股价约 −0.8%；持股比例被稀释，可能失去控股</span><select id=cis><option value=1>1%</option><option value=2>2%</option><option value=3>3%</option><option value=4>4%</option><option value=5>5%</option></select><button class=bd style="width:100%" onclick=cIss()>增发</button>
     <b>🤝 出售公司</b> <span class=m>以市价 +3% 卖出你的全部股份。需持股满72小时。</span>${sellPanel()}</div>`;
+    const SECT = {
+      ai: ['AI / 芯片', 'AI & Chips'],
+      tech: ['科技', 'Technology'],
+      auto: ['汽车', 'Autos'],
+      health: ['医疗', 'Healthcare'],
+      food: ['食品饮料', 'Food & Beverage'],
+      energy: ['能源', 'Energy'],
+      finance: ['金融', 'Finance'],
+      retail: ['零售', 'Retail'],
+      media: ['传媒娱乐', 'Media'],
+      industrial: ['工业', 'Industrial'],
+    };
+    const money = (v) => {
+      v = +v;
+      if (!isFinite(v)) return '-';
+      const a = Math.abs(v),
+        sg = v < 0 ? '-' : '';
+      return LANG == 'en'
+        ? sg + '$' + (a >= 1 ? f(a, a >= 100 ? 0 : 2) + 'B' : f(a * 1000, 0) + 'M')
+        : sg + (a >= 1 ? f(a * 10, a >= 10 ? 0 : 1) + '亿美元' : f(a * 1e4, 0) + '万美元');
+    };
+    const gr = (a, b) => (+b ? ((a - b) / Math.abs(b)) * 100 : null);
+    const grc = (g) => (g == null ? '-' : `<span class="${g >= 0 ? 'u' : 'd'}">${g >= 0 ? '+' : ''}${f(g, 1)}%</span>`);
     V.c = () => {
-      const S = ST.find((a) => a.symbol == csym) || { name: '', price: 0 },
+      const S = stk(csym),
         C = CI[csym] || {},
+        P = CP[csym] || null,
         ts = +(S.total_shares || C.total_shares) || 0,
         held = +C.held || 0,
         my = +C.my_qty || 0,
@@ -1693,24 +1753,47 @@
         isO = !!own && own == me.username,
         pct = (q) => (ts ? f((q / ts) * 100, 2) + '%' : '-'),
         need = Math.max(0, Math.ceil(ts * 0.51) - my),
-        fl = Math.max(0, Math.floor(ts * 0.7) - held);
-      return (
-        `<div class=c><b>🏢 公司与控股</b><p class=m>每家公司：董事会持股30%（锁定，不可购买），其余70%为流通股，散户和未售出的股份都可以买。持股超过51%成为控股大股东，可改名、发公告、回购/增发、出售公司。</p><select onchange="cs(this.value)">${ST.map((s) => `<option value="${s.symbol}" ${s.symbol == csym ? 'selected' : ''}>${s.symbol} ${esc(s.name)}${CI[s.symbol] && CI[s.symbol].owner_name ? ' 👑' : ''}</option>`).join('')}</select></div>
-    <div class=c><b>${esc(S.name)}</b> ${own ? '👑 控股：' + esc(own) : '<span class=m>暂无控股股东</span>'}<br><span class=m>总股本 ${f(ts)} 股 · 市值 $${f(S.price * ts)} · 现价 $${f(S.price, 2)}</span>
-    <table><tr><td>董事会（锁定）<td>30.00%</tr><tr><td>玩家持有<td>${pct(held)}（${f(held)} 股）</tr><tr><td>散户 / 未售出<td>${f(Math.max(0, 70 - (ts ? (held / ts) * 100 : 0)), 2)}%（可购买 ${f(fl)} 股）</tr><tr><td>我的持股<td>${pct(my)}（${f(my)} 股）</tr></table>
-    ${isO ? '<p class=u><b>你是控股大股东 👑</b></p>' : `<p class=m>距离控股还需 ${f(need)} 股 ≈ $${f(need * S.price)}（${pct(need)}）</p>`}<button style="width:100%" onclick="pick('${csym}')">买入 / 卖出 ${esc(S.name)}</button></div>
-    <div class=c><b>前五大股东</b><table>${HLD.map((h, i) => `<tr><td>${i + 1}<td>${esc(h.n)}<td>${pct(h.q)}<td class=m>${f(h.q)}股</tr>`).join('') || '<tr><td>暂无玩家持股</tr>'}</table></div>` +
-        (isO ? ownerPanel() : '')
-      );
+        free = Math.max(0, Math.floor(ts * 0.7) - held),
+        g = chg(S),
+        rg = CD.length ? ((CD[CD.length - 1][3] - CD[0][0]) / CD[0][0]) * 100 : 0,
+        sc = SECT[S.sector] || ['', ''],
+        news = CNW[csym] || [];
+      const head = `<div class=c><select onchange="cs(this.value)">${ST.map((s) => `<option value="${s.symbol}" ${s.symbol == csym ? 'selected' : ''}>${s.symbol} ${esc(s.name)}${CI[s.symbol] && CI[s.symbol].owner_name ? ' 👑' : ''}</option>`).join('')}</select></div>
+    <div class=c><b class=big>${esc(S.name)}</b> <span class=m>${esc(csym)}${sc[0] ? ' · ' + sc[LANG == 'en' ? 1 : 0] : ''}</span>${own ? ' 👑' : ''}<br><span class="${g.cls} big">$${f(S.price, 2)}</span> <b class="${g.cls}">${g.sign}${f(g.abs, 2)}（${g.sign}${f(g.pct, 2)}%）</b><br><span class=m>相对昨日收盘 $${f(ref(S), 2)}</span>
+    <div class=r style="margin:6px 0">${TFS.map((t, i) => `<button class="${i == tf ? 'on' : 'off'}" style="padding:6px 2px;margin:0" onclick="stf(${i})">${t[0]}</button>`).join('')}</div>
+    <div id=ohlc class=m style="min-height:18px">点击K线查看价格 · 当前周期 <span class="${rg >= 0 ? 'u' : 'd'}">${rg >= 0 ? '+' : ''}${f(rg, 2)}%</span></div><canvas id=cv></canvas></div>`;
+      const about = P
+        ? `<div class=c><b>ℹ️ 公司简介</b><p>${esc(LANG == 'en' ? P.about_en : P.about_zh)}</p><table>
+    <tr><td>CEO<td>${esc(P.ceo)}</tr><tr><td>总部<td>${esc(LANG == 'en' ? P.hq_en : P.hq_zh)}</tr><tr><td>成立<td>${P.founded}</tr><tr><td>员工<td>${f(P.emp_k * 1000)}</tr></table></div>
+    <div class=c><b>📊 最近一年财报</b> <span class=m>约数 · 来自公开财报</span><table><tr><td><td class=m>最近一年<td class=m>前一年<td class=m>同比</tr>
+    <tr><td>营收<td>${money(P.rev)}<td>${money(P.rev_prev)}<td>${grc(gr(+P.rev, +P.rev_prev))}</tr>
+    <tr><td>净利润<td class="${P.ni >= 0 ? 'u' : 'd'}">${money(P.ni)}<td class="${P.ni_prev >= 0 ? 'u' : 'd'}">${money(P.ni_prev)}<td>${grc(gr(+P.ni, +P.ni_prev))}</tr>
+    <tr><td>净利率<td>${f((P.ni / P.rev) * 100, 1)}%<td>${f((P.ni_prev / P.rev_prev) * 100, 1)}%<td></tr></table><p class=m>资料为公开信息的近似值，可能不是最新；游戏里的股价、股本和持股都是虚拟的。</p></div>`
+        : '<div class=c><b>ℹ️ 公司简介</b><p class=m>加载中…</p></div>';
+      const holders = `<div class=c><b>🏢 游戏内股权</b> ${own ? '👑 控股：' + esc(own) : '<span class=m>暂无控股股东</span>'}<br><span class=m>总股本 ${f(ts)} 股 · 市值 $${f(S.price * ts)}</span>
+    <table><tr><td>董事会（锁定）<td>30.00%</tr><tr><td>玩家持有<td>${pct(held)}（${f(held)} 股）</tr><tr><td>散户 / 未售出<td>${f(Math.max(0, 70 - (ts ? (held / ts) * 100 : 0)), 2)}%（可购买 ${f(free)} 股）</tr><tr><td>我的持股<td>${pct(my)}（${f(my)} 股）</tr></table>
+    ${isO ? '<p class=u><b>你是控股大股东 👑</b></p>' : `<p class=m>距离控股还需 ${f(need)} 股 ≈ $${f(need * S.price)}（${pct(need)}）。每家公司：董事会持股30%（锁定），持股超过51%成为控股大股东，可改名、发公告、回购/增发、出售公司。</p>`}</div>
+    <div class=c><b>前五大股东</b><table>${HLD.map((h, i) => `<tr><td>${i + 1}<td>${esc(h.n)}<td>${pct(h.q)}<td class=m>${f(h.q)}股</tr>`).join('') || '<tr><td>暂无玩家持股</tr>'}</table></div>`;
+      const nws = `<div class=c><b>📰 ${esc(S.name)} 相关新闻</b>${
+        news
+          .map((x) => {
+            const gd = x.tone == 'good';
+            return `<div style="border-top:1px solid #8882;margin-top:8px;padding-top:8px"><b class="${gd ? 'u' : 'd'}">${gd ? '利好' : '利空'}</b> <span class=m>${tm(x.created_at)}</span><br><b>${esc(x.headline)}</b><p class=m>${esc(x.body)}</p></div>`;
+          })
+          .join('') || '<p class=m>暂无新闻</p>'
+      }</div>`;
+      return head + about + holders + nws + (isO ? ownerPanel() : '');
     };
     cs = (s) => {
       csym = s;
+      sel = s;
+      CD = [];
+      delete LD.at['candle:' + s + ':' + tf];
       hldFor = s;
       HLD = [];
       R();
-      lh().then(() => {
-        if (tab == 'c') R();
-      });
+      ft().then(() => R(true));
+      ld();
     };
     cRename = () => rp('rename_company', { p_symbol: csym, p_name: $('cnm').value.trim() }, '改名成功');
     cNews = () =>
@@ -2139,6 +2222,21 @@
         home(me.username),
       );
     };
+    hsBuy = (k) =>
+      rp('buy_home_skin', { p_skin: k }, '购买成功').then(async (o) => {
+        if (o) {
+          await lhc();
+          R(true);
+        }
+      });
+    hsUse = (k) =>
+      rp('set_home', { p_skin: k, p_house: nz(HC.house), p_shop: nz(HC.shop), p_car: nz(HC.car) }, '已应用').then(async (o) => {
+        if (o) {
+          await lhc();
+          R(true);
+        }
+      });
+    const nz = (v) => (v == null ? null : v);
     hChar = () => {
       Object.assign(CH, HV.d.char || {});
       cr();
@@ -2762,15 +2860,30 @@
     const SDP = { 1: 25, 2: 75, 3: 200 };
     function shopDaily() {
       if (!SD) return '<div class=c><b>🛍️ 官方补货</b><p class=m>加载中…</p></div>';
+      const payChips = (x) => {
+        const tier = x.fam.slice(-1),
+          out = [];
+        ['car', 'house', 'shop'].forEach((k) =>
+          [1, 2, 3].forEach((no) => {
+            const fam = k + tier,
+              n = own(fam, no);
+            if (n > 0 && !(fam == x.fam && no == x.no))
+              out.push(
+                `<button class=off style="margin:2px;padding:5px 8px" ${x.stock > 0 ? '' : 'disabled'} onclick="shopBuy(${x.slot},'${fam}',${no})">${fic(fam)}${no}号 ×${n}</button>`,
+              );
+          }),
+        );
+        return out.join('') || '<span class=m>你没有可用来交换的同等级碎片</span>';
+      };
       return `<div class=c><b>🛍️ 官方补货</b> <span class=m>每天（美东0点）换新一批 · 距离下次补货 <b id=sdcd>${hms(SD.next_in - (Date.now() - SDat) / 1000)}</b></span>
-    <p class=m>官方每天随机上架 6 款不同的碎片，每款限量 6 个（全服共享，先到先得），用 💎 钻石兑换。你的钻石：💎 ${f(me.diamonds)}</p>
-    ${(SD.items || []).map((x) => `<div class=r style="border-top:1px solid #8882;margin-top:8px;padding-top:8px"><div class=shards style="flex:none;width:42px;margin:0">${shard(x.fam, x.no, 1, '', '')}</div><div style="flex:1"><b>${fic(x.fam)} ${fl(x.fam)} ${x.no}号碎片</b><br><span class=m>你有 ${own(x.fam, x.no)} 张 · 剩余 <b>${x.stock}</b>/6</span><br><button class="${x.stock > 0 ? 'bu' : 'off'}" style="width:100%" ${x.stock > 0 ? '' : 'disabled'} onclick="shopBuy(${x.slot})">${x.stock > 0 ? '💎 ' + x.price + ' 兑换 1 张' : '已售完'}</button></div></div>`).join('')}</div>`;
+    <p class=m>官方每天随机上架 6 款不同的碎片，每款限量 6 个（全服共享，先到先得）。用 1 张<b>同等级</b>的别的碎片换 1 张：普通换普通、高级换高级、豪华换豪华（1-3号、汽车/房子/商铺都可以互换）。</p>
+    ${(SD.items || []).map((x) => `<div class=r style="border-top:1px solid #8882;margin-top:8px;padding-top:8px"><div class=shards style="flex:none;width:42px;margin:0">${shard(x.fam, x.no, 1, '', '')}</div><div style="flex:1"><b>${fic(x.fam)} ${fl(x.fam)} ${x.no}号碎片</b><br><span class=m>你有 ${own(x.fam, x.no)} 张 · 剩余 <b>${x.stock}</b>/6</span><br><span class=m>${x.stock > 0 ? '选一张你的碎片来交换：' : '已售完'}</span><div style="display:flex;flex-wrap:wrap">${x.stock > 0 ? payChips(x) : ''}</div></div></div>`).join('')}</div>`;
     }
-    async function shopBuy(slot) {
+    async function shopBuy(slot, fam, no) {
       if (exBusy) return;
       exBusy = true;
       try {
-        await rp('shop_daily_buy', { p_slot: slot, p_qty: 1 }, '兑换成功');
+        await rp('shop_daily_buy', { p_slot: slot, p_pay_fam: fam, p_pay_no: no }, '交换成功');
         await lsd();
       } finally {
         exBusy = false;
@@ -3749,6 +3862,51 @@
       '核心技术遭竞品超越，供应商暗中停供': ' core tech overtaken by rivals, suppliers quietly stop supplying',
       '的主要客户正转向竞争对手，供应链出现断供迹象，股价将承受持续抛压。':
         "'s main customers are switching to competitors and supply is showing signs of cutting off; the stock will face sustained selling.",
+      万美元: '0k USD',
+      亿美元: '00M USD',
+      传媒娱乐: 'Media',
+      公司简介: 'Company profile',
+      公司资料: 'Company info',
+      净利润: 'Net income',
+      净利率: 'Net margin',
+      前一年: 'Previous year',
+      医疗: 'Healthcare',
+      同比: 'YoY',
+      员工: 'Employees',
+      工业: 'Industrial',
+      总部: 'HQ',
+      成立: 'Founded',
+      最近一年财报: 'Latest annual results',
+      最近一年: 'Latest year',
+      游戏内股权: 'In-game ownership',
+      '游戏里的股价、股本和持股都是虚拟的': 'Prices, share counts and holdings in the game are virtual',
+      来自公开财报: 'from public filings',
+      约数: 'approx.',
+      相关新闻: 'related news',
+      科技: 'Technology',
+      能源: 'Energy',
+      芯片: 'Chips',
+      营收: 'Revenue',
+      金融: 'Finance',
+      零售: 'Retail',
+      食品饮料: 'Food & Beverage',
+      '资料为公开信息的近似值，可能不是最新': 'Figures are approximations of public information and may not be the latest',
+      '家园·': 'Home · ',
+      家园: 'Home',
+      不能用同一张碎片交换: 'You cannot swap a fragment for itself',
+      交换成功: 'Swap done',
+      只能用同等级的碎片交换: 'Only fragments of the same tier can be swapped',
+      普通换普通: 'Basic for Basic',
+      高级换高级: 'Advanced for Advanced',
+      豪华换豪华: 'Luxury for Luxury',
+      你没有可用来交换的同等级碎片: 'You have no same-tier fragments to swap',
+      你没有这张碎片: "You don't have this fragment",
+      的别的碎片换: ' another fragment for ',
+      商铺都可以互换: 'shops can all be swapped',
+      请选择要拿来交换的碎片: 'Choose a fragment to swap',
+      选一张你的碎片来交换: 'Choose one of your fragments to swap',
+      同等级: 'same-tier',
+      交换: 'swap',
       不能在持仓里直接卖出: 'Cannot sell directly from holdings',
       不能购买自己的挂单: 'You cannot buy your own listing',
       不能买自己的: 'cannot buy your own',
