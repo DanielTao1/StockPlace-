@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh"><head><meta charset="utf-8"><title>股市大亨 v1.06 联网版</title>
+<html lang="zh"><head><meta charset="utf-8"><title>股市大亨 v1.07 联网版</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--ac:#38bdf8;--up:#ef4444;--dn:#22c55e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -123,7 +123,7 @@ const val=(u,c)=>c.kind=='car'?c.price*Math.max(.4,1-.005*(Date.now()-new Date(u
 const imp=x=>{const j=x.impact*100,s=j>=0?'+':'';return x.kind=='shock'?`股价瞬间 ${s}${f(j,1)}%`:`开盘跳动 ${s}${f(j,1)}%，预计未来${x.drift_minutes/60}小时内再 ${x.drift_pct>=0?'+':''}${f(x.drift_pct*100,0)}%`};
 async function rp(fn,args,ok){const r=await sb.rpc(fn,args);if(r.error)return msg(er(r.error));msg(typeof r.data=='string'?r.data:typeof r.data=='number'?ok+' 💎'+r.data:ok);await ld();R()}
 const oc=side=>rp('open_contract',{p_symbol:sel,p_side:side,p_lev:lv,p_margin:cm},'开仓成功'),cc=id=>rp('close_contract',{p_id:id},'已平仓'),
-ba=id=>rp('buy_asset',{p_item:id},'购买成功'),sa=id=>rp('sell_asset',{p_id:id},'已出售'),clm=()=>rp('claim_income',{},'收益已到账');
+ba=id=>rp('buy_asset',{p_item:id},'购买成功'),sa=id=>rp('sell_asset',{p_id:id},'已出售'),clm=()=>rp('claim_income_v2',{},'收益已到账');
 function stf(i){tf=i;CD=[];ld()}
 // ---- 新闻弹窗：新闻出现时股价已经变动，无法提前卖出 ----
 function shNews(){const nw=$('nw');if(nw.style.display=='flex')return;const x=nq.shift();if(!x)return;const g=x.tone=='good',S=ST.find(a=>a.symbol==x.symbol)||{name:x.symbol},c=g?'--up':'--dn';
@@ -168,7 +168,7 @@ $('app').innerHTML=`<div class=tabs>${TB.map(([k,n])=>`<button class="${k==tab?'
 const n=document.querySelector('.sc');if(n)n.scrollTop=st;if(tab=='m')draw()}
 
 // ===== v1.05：找回密码 / 恢复码 / 删除账号 =====
-function auth(){$('hd').innerHTML='';$('app').innerHTML=`<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.06</h2><input id=un placeholder="用户名（2-12位中英文数字）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><button class=off style="width:100%;margin:6px 0 0" onclick=fp()>忘记密码？</button><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20。注册后会给你一个恢复码，请务必保存。</p></div>`}
+function auth(){$('hd').innerHTML='';$('app').innerHTML=`<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.07</h2><input id=un placeholder="用户名（2-12位中英文数字）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><button class=off style="width:100%;margin:6px 0 0" onclick=fp()>忘记密码？</button><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20。注册后会给你一个恢复码，请务必保存。</p></div>`}
 function fp(){$('app').innerHTML=`<div class=c style="max-width:360px;margin:60px auto"><h2>🔑 找回密码</h2><input id=un placeholder="用户名"><input id=rc placeholder="恢复码（如 A1B2-C3D4-E5F6）"><input id=np type=password placeholder="新密码（至少6位）"><button style="width:100%" onclick=rs()>重置密码</button><button class=off style="width:100%;margin:6px 0 0" onclick=auth()>返回登录</button><p class=m>恢复码在注册时给过你，或登录后在「账号」页生成。连续输错5次会锁定15分钟。</p></div>`}
 async function rs(){const r=await sb.rpc('reset_password',{p_username:$('un').value.trim(),p_code:$('rc').value.trim(),p_new:$('np').value});if(r.error)return msg(r.error.message);msg(r.data);if(/成功/.test(r.data))auth()}
 async function au(reg){const n=$('un').value.trim(),p=$('pw').value;if(!/^[\w\u4e00-\u9fa5]{2,12}$/.test(n)||p.length<6)return msg('用户名2-12位，密码至少6位');
@@ -182,7 +182,7 @@ const r=await sb.rpc('delete_account',{p_password:p});if(r.error)return msg(r.er
 await sb.auth.signOut();me=null;closeT();ap();head();auth();msg('账号已删除')}
 V.u=()=>`<div class=c><b>👤 账号</b><p class=m>用户名：${me.username}</p></div><div class=c><b>🔑 恢复码</b><p class=m>忘记密码时用它重置。重新生成后旧恢复码作废，请保存好。</p><button onclick=mrc()>生成 / 重新生成恢复码</button></div><div class=c><b style="color:var(--up)">⚠️ 删除账号</b><p class=m>永久删除账号及全部资产、持仓、合约和记录，无法恢复。需要输入密码确认。</p><input id=dp type=password placeholder="输入密码确认"><button class=bu style="width:100%" onclick=dacc()>永久删除账号</button></div>`;
 
-// ===== v1.06：音效 / 背景音乐（可上传）/ 自动买卖（止损止盈等）=====
+// ===== v1.07：音效 / 背景音乐（可上传）/ 自动买卖（止损止盈等）=====
 const LS={g(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},s(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let AC=null,GEN=null,MG=0,sfxOn=LS.g('sfx',1),musOn=LS.g('mus',0),vol=LS.g('vol',.6),mvol=LS.g('mvol',.4),msrc=LS.g('msrc','gen'),mfile=null,mfurl='',AR=[],CR={},ARu=null,ARb=0,LQ=null;
 const AU=new Audio();AU.loop=true;
@@ -203,7 +203,7 @@ boom(){tn(110,0,.6,'sawtooth',.3);tn(70,.08,.8,'square',.25)},
 auto(){tn(784,0,.1,'triangle',.25);tn(988,.1,.1,'triangle',.25);tn(1319,.2,.25,'triangle',.25)},
 click(){tn(700,0,.03,'square',.04)}};
 function sfx(n,force){if(!sfxOn&&!force)return;try{(SF[n]||SF.ok)()}catch(e){}}
-const SFX_MAP={exchange_diamonds:'ex',claim_weekly_reward:'claim',claim_income:'claim',open_contract:'buy',close_contract:'sell',buy_asset:'buy',sell_asset:'sell'};
+const SFX_MAP={exchange_diamonds:'ex',claim_weekly_reward:'claim',claim_income:'claim',claim_income_v2:'claim',open_contract:'buy',close_contract:'sell',buy_asset:'buy',sell_asset:'sell'};
 async function rp(fn,args,ok){const r=await sb.rpc(fn,args);if(r.error){sfx('err');return msg(er(r.error))}sfx(SFX_MAP[fn]||'ok');msg(typeof r.data=='string'?r.data:typeof r.data=='number'?ok+' 💎'+r.data:ok);await ld();R()}
 async function trd(s,q){q=Math.floor(q);if(!(q>0)){sfx('err');return msg('请输入有效数量')}const r=await sb.rpc('trade',{p_symbol:sel,p_side:s?'buy':'sell',p_qty:q});if(r.error){sfx('err');return msg(er(r.error))}sfx(s?'buy':'sell');msg((s?'买入':'卖出')+' '+q+' 股成功');tq=0;await ld()}
 async function clr(){for(const h of Object.values(HD))await sb.rpc('trade',{p_symbol:h.symbol,p_side:'sell',p_qty:h.qty});sfx('sell');msg('已全部清仓');await ld();R()}
@@ -212,7 +212,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('but
 // ---- 背景音乐：内置轻音乐（合成）或上传自己的音乐（存在本机浏览器）----
 const IDB={o(){return new Promise((ok,no)=>{try{const q=indexedDB.open('stockgame',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}})},
 async get(k){try{const d=await this.o();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}},
-async set(k,v){try{const d=await this.o();await new Promise(r=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=()=>r();t.onerror=()=>r()})}catch(e){}}};
+async set(k,v){try{const d=await this.o();return await new Promise(r=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=()=>r(1);t.onerror=()=>r(0);t.onabort=()=>r(0)})}catch(e){return 0}}};
 function genStart(){const a=ac();if(!a||GEN)return;const mg=a.createGain();mg.gain.value=.35*mvol;mg.connect(a.destination);
 const ch=[[220,261.63,329.63],[174.61,220,261.63],[130.81,164.81,196],[196,246.94,293.66]],bs=[55,43.65,65.41,49],sp=60/84/2;let step=0,next=a.currentTime+.1;
 const note=(fr,t,d,type,g)=>{const o=a.createOscillator(),G=a.createGain();o.type=type;o.frequency.value=fr;G.gain.setValueAtTime(0,t);G.gain.linearRampToValueAtTime(g,t+.02);G.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(G);G.connect(mg);o.start(t);o.stop(t+d+.05)};
@@ -228,14 +228,14 @@ if(msrc=='file'&&mfurl){if(AU.dataset.u!=mfurl){AU.src=mfurl;AU.dataset.u=mfurl}
 function tgM(){musOn=musOn?0:1;LS.s('mus',musOn);MG=1;musUpdate();if(tab=='o')R()}
 function tgS(){sfxOn=sfxOn?0:1;LS.s('sfx',sfxOn);sfx('ok');R()}
 function smu(k){if(k=='file'&&!mfurl)return msg('请先上传音乐');msrc=k;LS.s('msrc',k);if(!musOn){musOn=1;LS.s('mus',1)}MG=1;musUpdate();R()}
-async function upM(el){const x=el.files[0];if(!x)return;if(!/^audio\//.test(x.type)&&!/\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(x.name))return msg('请选择音频文件');if(x.size>30e6)return msg('文件太大（上限30MB）');
-await IDB.set('music',{blob:x,name:x.name});mfile={blob:x,name:x.name};if(mfurl)URL.revokeObjectURL(mfurl);mfurl=URL.createObjectURL(x);msrc='file';LS.s('msrc','file');musOn=1;LS.s('mus',1);MG=1;musUpdate();msg('已设置背景音乐');R()}
+async function upM(el){const x=el.files[0];if(!x)return;if(!/^audio\//.test(x.type)&&!/\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(x.name))return msg('不支持的文件类型：'+(x.type||x.name));if(x.size>300e6)return msg('文件太大（上限300MB）');
+IDB.set('music',{blob:x,name:x.name}).then(ok=>{if(!ok)msg('保存失败：本次可播放，重开后需重新上传')});mfile={blob:x,name:x.name};if(mfurl)URL.revokeObjectURL(mfurl);mfurl=URL.createObjectURL(x);msrc='file';LS.s('msrc','file');musOn=1;LS.s('mus',1);MG=1;musUpdate();msg('已设置背景音乐');R()}
 document.addEventListener('pointerdown',()=>{if(!MG){MG=1;ac();if(musOn)musUpdate()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){genStop();AU.pause()}else if(musOn&&MG)musUpdate()});
 IDB.get('music').then(v=>{if(v&&v.blob){mfile=v;mfurl=URL.createObjectURL(v.blob);if(msrc=='file')musUpdate()}else if(msrc=='file'){msrc='gen';LS.s('msrc','gen')}});
 mbU();
 V.o=()=>`<div class=c><b>🔊 音效</b> <span class=m>买入/卖出/兑换/奖励/新闻/爆仓/自动单</span><div class=r><button class="${sfxOn?'on':'off'}" onclick=tgS()>${sfxOn?'音效：开':'音效：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${vol}" oninput="vol=+this.value;LS.s('vol',vol)" style="padding:0"><div class=r><button class=off onclick="sfx('buy',1)">买入</button><button class=off onclick="sfx('sell',1)">卖出</button><button class=off onclick="sfx('ex',1)">兑换</button><button class=off onclick="sfx('claim',1)">奖励</button></div></div>
-<div class=c><b>🎵 背景音乐</b><div class=r><button class="${musOn?'on':'off'}" onclick=tgM()>${musOn?'音乐：开':'音乐：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${mvol}" oninput="mvol=+this.value;LS.s('mvol',mvol);AU.volume=mvol;if(GEN)GEN.mg.gain.value=.35*mvol" style="padding:0"><div class=r><button class="${msrc=='gen'?'on':'off'}" onclick="smu('gen')">内置轻音乐</button><button class="${msrc=='file'?'on':'off'}" onclick="smu('file')">我的音乐</button></div><p class=m>当前：${msrc=='file'&&mfile?mfile.name:'内置轻音乐'}</p><input id=mf type=file accept="audio/*" onchange="upM(this)" style="display:none"><button style="width:100%" onclick="$('mf').click()">📁 上传我的音乐（mp3 / m4a / wav，≤30MB）</button><p class=m>上传的音乐只保存在这台设备的浏览器里，不会上传到服务器；换设备需重新上传。</p></div>`;
+<div class=c><b>🎵 背景音乐</b><div class=r><button class="${musOn?'on':'off'}" onclick=tgM()>${musOn?'音乐：开':'音乐：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${mvol}" oninput="mvol=+this.value;LS.s('mvol',mvol);AU.volume=mvol;if(GEN)GEN.mg.gain.value=.35*mvol" style="padding:0"><div class=r><button class="${msrc=='gen'?'on':'off'}" onclick="smu('gen')">内置轻音乐</button><button class="${msrc=='file'?'on':'off'}" onclick="smu('file')">我的音乐</button></div><p class=m>当前：${msrc=='file'&&mfile?mfile.name:'内置轻音乐'}</p><label style="display:block;text-align:center;padding:9px 12px;border-radius:8px;background:var(--ac);color:#fff;font-weight:600;margin:4px 0">📁 上传我的音乐（mp3/m4a/wav/flac，≤300MB）<input id=mf type=file accept="audio/*,.mp3,.m4a,.wav,.flac,.aac,.ogg" onchange="upM(this)" style="display:none"></label><p class=m>上传的音乐只保存在这台设备的浏览器里，不会上传到服务器；换设备需重新上传。</p></div>`;
 // ---- 自动买卖：止损 / 止盈 / 低价买入 / 突破买入 / 移动止损 + 合约止损止盈 ----
 function arLoad(){if(me&&ARu!=me.id){ARu=me.id;AR=LS.g('ar_'+me.id,[]);CR=LS.g('cr_'+me.id,{})}}
 const arLab=r=>{const q=r.qty?r.qty+'股':'全部';return r.k=='tr'?`${r.sym} 移动止损：从最高 $${f(r.peak,2)} 回落${r.pct}% → 卖出${q}`:`${r.sym} 价格${r.cond=='le'?'≤':'≥'}$${f(r.price,2)} → ${r.side=='sell'?'卖出':'买入'}${q}`};
@@ -292,6 +292,41 @@ R=function(){if(!me){auth();return}const mw=WK.find(x=>x.username==me.username),
 TB=[['m','行情'],['n','新闻'],['p','持仓'],['l','合约'],['a','资产'],['t','自动'],['b','排行'+bad],['h','历史'],['u','账号'],['s','商城'],['x','转账'],['o','设置']],o=document.querySelector('.sc'),st=o?o.scrollTop:0;
 $('app').innerHTML=`<div class=tabs>${TB.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('')}</div>`+V[tab]();
 const n=document.querySelector('.sc');if(n)n.scrollTop=st;if(tab=='m')draw();if(tab=='t'){arTy();tUpd()}};
+
+
+// ===== v1.07：资产升级（叠加 / 钻石收益 / 3D等距图）=====
+let SC=2.8,OX=58,OY=52;
+const I=(x,y,z)=>[OX+(x-y)*.866*SC,OY+(x+y)*.5*SC-z*SC].map(n=>n.toFixed(1)).join(','),
+sh=(c,k)=>'#'+c.slice(1).match(/../g).map(q=>Math.min(255,Math.round(parseInt(q,16)*k)).toString(16).padStart(2,'0')).join(''),
+Q=(c,...p)=>`<polygon points="${p.map(a=>I(...a)).join(' ')}" fill="${c}"/>`,
+B=(x,y,z,w,d,h,c)=>Q(sh(c,.75),[x,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x,y+d,z+h])+Q(sh(c,.5),[x+w,y,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y,z+h])+Q(sh(c,1.12),[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]),
+RF=(x,y,z,w,d,h,c)=>Q(sh(c,.85),[x,y+d,z],[x+w,y+d,z],[x+w/2,y+d/2,z+h])+Q(sh(c,.55),[x+w,y,z],[x+w,y+d,z],[x+w/2,y+d/2,z+h]),
+GW=(x,y,w,d,h,n,m,c)=>{let s='';for(let i=0;i<n;i++)for(let j=0;j<m;j++){const a=x+w*(i+.2)/n,b=x+w*(i+.8)/n,z0=h*(j+.25)/m,z1=h*(j+.75)/m;s+=Q(c,[a,y+d,z0],[b,y+d,z0],[b,y+d,z1],[a,y+d,z1])}for(let i=0;i<2;i++)for(let j=0;j<m;j++){const a=y+d*(i+.2)/2,b=y+d*(i+.8)/2,z0=h*(j+.25)/m,z1=h*(j+.75)/m;s+=Q(sh(c,.8),[x+w,a,z0],[x+w,b,z0],[x+w,b,z1],[x+w,a,z1])}return s},
+wh=(x,y,z,r)=>{const p=I(x,y,z).split(',');return `<g transform="translate(${p[0]} ${p[1]}) matrix(${.866*SC} ${.5*SC} 0 ${-SC} 0 0)"><circle r="${r}" fill="#1a1a1a"/><circle r="${r*.5}" fill="#c8c8c8"/></g>`},
+car=(x,y,L,W,c,t)=>{const hh=t==1?2.2:1.6,ch=t==1?2.2:1.4,z=.7,x0=x+L*.2,x1=x+L*(t==1?.78:.7),y0=y+W*.1,y1=y+W*.9,z0=z+hh,z1=z0+ch,ia=t==1?.9:2.4,xa=x0+ia,xb=x1-ia*1.3,ya=y0+.7,yb=y1-.7;
+let s=B(x,y,z,L,W,hh,c)+(t==3?Q('#111',[x+.5,y+W*.42,z0+.02],[x+L-.5,y+W*.42,z0+.02],[x+L-.5,y+W*.58,z0+.02],[x+.5,y+W*.58,z0+.02]):'');
+s+=Q('#9fd0f0',[x0,y1,z0],[x1,y1,z0],[xb,yb,z1],[xa,yb,z1])+Q('#5f9ec8',[x1,y0,z0],[x1,y1,z0],[xb,yb,z1],[xb,ya,z1])+Q(sh(c,1.15),[xa,ya,z1],[xb,ya,z1],[xb,yb,z1],[xa,yb,z1]);
+s+=wh(x+L*.22,y+W,z,t==1?1.2:1.05)+wh(x+L*.8,y+W,z,t==1?1.2:1.05);
+s+=Q('#fff3a0',[x+L,y+.5,z+.5],[x+L,y+1.7,z+.5],[x+L,y+1.7,z+1.1],[x+L,y+.5,z+1.1])+Q('#fff3a0',[x+L,y+W-1.7,z+.5],[x+L,y+W-.5,z+.5],[x+L,y+W-.5,z+1.1],[x+L,y+W-1.7,z+1.1]);
+if(t==3)s+=B(x+.2,y+1,z0,.4,.4,1,'#111')+B(x+.2,y+W-1.4,z0,.4,.4,1,'#111')+B(x,y+.5,z0+1,1.1,W-1,.3,'#111');return s},
+cup=(x,y,z)=>{const p=I(x,y,z).split(',');return `<g transform="translate(${p[0]} ${p[1]})"><path d="M-7-16H7L5 0H-5Z" fill="#fff"/><path d="M-6.3-10H6.3L5.4-1H-5.4Z" fill="#c68b59"/><ellipse cy="-16" rx="7" ry="2" fill="#eee"/><rect x="2" y="-27" width="2" height="12" fill="#e91e63"/><circle cx="-2" cy="-4" r="1.3" fill="#3b2314"/><circle cx="1" cy="-6" r="1.3" fill="#3b2314"/></g>`},
+bur=(x,y,z)=>{const p=I(x,y,z).split(',');return `<g transform="translate(${p[0]} ${p[1]})"><ellipse cy="-2" rx="9" ry="3" fill="#d9993d"/><ellipse cy="-5" rx="9.5" ry="3" fill="#5d3a1a"/><ellipse cy="-8" rx="10" ry="3" fill="#6abf40"/><path d="M-9-9A9 9 0 0 1 9-9Z" fill="#e8a64a"/></g>`};
+function art(c){const k=c.art||(c.kind=='house'?'h1':c.kind=='shop'?'s1':'c1');SC=2.8;OX=58;OY=52;let s=B(-2,-2,-1.4,19,17,1.4,'#7fae6a');const G='#7fb7e6',aw=(a,b)=>{let t='';for(let i=0;i<5;i++)t+=Q(i%2?'#fff':a,[2+i*2,10,5.2],[4+i*2,10,5.2],[4+i*2,11.8,4],[2+i*2,11.8,4]);return t};
+if(k=='h1')s+=B(2,2,0,10,8,7,'#f1e3c8')+GW(2,2,10,8,7,2,1,G)+Q('#6b3e1e',[5.5,10,0],[7.5,10,0],[7.5,10,3.5],[5.5,10,3.5])+RF(1,1,7,12,10,5,'#c0392b');
+else if(k=='h2')s+=Q('#3ec6ff',[11,-1,.05],[16,-1,.05],[16,2,.05],[11,2,.05])+B(0,2,0,14,9,6,'#f5f5f5')+GW(0,2,14,9,6,3,1,'#5aa9e6')+B(-.5,1.5,6,15,10,.6,'#333')+B(1,3,6.6,8,6,3.5,'#e8e8e8')+B(.5,2.5,10.1,9,7,.5,'#333');
+else if(k=='h3')s+=B(-1,3,0,6,6,6,'#efe0bd')+B(12,3,0,5,6,6,'#efe0bd')+B(4,2,0,9,8,9,'#f3e6c9')+GW(4,2,9,8,9,3,2,G)+[0,1,2,3].map(i=>B(4.6+i*2.3,10,0,.8,.8,9,'#fff')).join('')+RF(3,1,9,11,10,5,'#2c3e50')+RF(-2,2,6,8,8,3,'#34495e')+RF(11,2,6,7,8,3,'#34495e');
+else if(k=='s1')s+=B(2,2,0,10,8,7,'#ffc0d9')+Q('#cfeeff',[3,10,.8],[11,10,.8],[11,10,3.2],[3,10,3.2])+aw('#ff6fa5')+cup(7,6,7);
+else if(k=='s2')s+=B(2,2,0,10,8,7,'#ffb300')+Q('#cfeeff',[3,10,.8],[11,10,.8],[11,10,3.2],[3,10,3.2])+aw('#e53935')+bur(7,6,7);
+else if(k=='s3')s+=B(0,2,0,14,10,10,'#8fa3b8')+GW(0,2,14,10,7,5,2,'#bfe6ff')+Q('#e74c3c',[0,12,7.2],[14,12,7.2],[14,12,9.5],[0,12,9.5])+Q('#222',[5,12,0],[9,12,0],[9,12,3],[5,12,3])+B(1,3,10,12,8,4,'#7a8fa5');
+else if(k[0]=='d'){const t=+k[1],ac=['#3498db','#9aa5b1','#f1c40f'][t-1];s+=B(0,2,0,14,8,5,'#eceff1')+Q('#9ad7ff',[1,10,.5],[13,10,.5],[13,10,4],[1,10,4])+B(-.5,1.5,5,15,9.5,.7,ac);for(let i=0;i<t;i++)s+=car(1+i*4.6,11,4.2,2.4,['#e74c3c','#2ecc71','#f39c12'][i],i==0?1:2)}
+else s+=car(2,4,12,6,k=='c1'?'#3b82f6':k=='c2'?'#e53935':'#a3e635',+k[1]);
+return `<svg viewBox="0 0 120 104" width="100%">${s}</svg>`}
+const yl=c=>c.kind=='car'?'折旧 · 💎'+(c.dia_rate||0)+'/天':'日收益 '+f(c.rate*2400,0)+'%';
+async function sg(id){const us=MYA.filter(u=>u.item_id==id).sort((a,b)=>a.id-b.id);if(!us.length)return;await sb.rpc('claim_income_v2');await rp('sell_asset',{p_id:us[0].id},'已出售')}
+V.a=()=>{const cf=id=>CAT.find(c=>c.id==id)||{},now=Date.now(),G={};let pc=0,pd=0;
+MYA.forEach(u=>{const c=cf(u.item_id);(G[u.item_id]=G[u.item_id]||[]).push(u);pc+=u.bought_price*(c.rate||0)*Math.min(72,(now-new Date(u.last_claim))/36e5);pd+=(c.dia_rate||0)/24*Math.min(72,(now-new Date(u.dia_claim||u.last_claim))/36e5)});
+const row=(c,n,rt,btn)=>`<div class=r style="border-top:1px solid #8882;padding:6px 0"><div style="width:76px;flex:none">${art(c)}</div><div style="flex:1"><b>${c.name}</b>${n?' ×'+n:''}<br><span class=m>${rt}</span></div>${btn}</div>`;
+return `<div class=c><b>🏙️ 投资资产</b><p class=m>房产、商铺每天按买入价产生金币收益；汽车折旧，但每天产出钻石。收益最多累积72小时，持有期间一直产生，卖出后停止。同类可重复购买，数量叠加。</p>待领取 <b>$${f(pc)}</b> · 💎${f(pd,1)}<br><button onclick=clm()>领取收益</button></div><div class=c><b>我的资产</b>${Object.entries(G).map(([id,us])=>{const c=cf(+id);return row(c,us.length,`总值 $${f(us.reduce((s,u)=>s+val(u,c),0))} · ${yl(c)}`,`<button onclick="sg(${id})" style="flex:none;padding:4px 8px;margin:0">出售1个</button>`)}).join('')||'<p class=m>暂无</p>'}</div><div class="c sc"><b>购买</b>${CAT.filter(c=>c.active!==false).map(c=>row(c,(G[c.id]||[]).length,`$${f(c.price)} · ${yl(c)}`,`<button onclick="ba(${c.id})" style="flex:none;padding:4px 10px;margin:0">买</button>`)).join('')}</div>`};
 
 (async()=>{ap();const s=(await sb.auth.getSession()).data.session;if(s)start();else auth()})();
 setInterval(ld,3000);
