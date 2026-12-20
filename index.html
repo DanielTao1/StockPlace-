@@ -2,7 +2,7 @@
 <html lang="zh">
 <head>
   <meta charset="utf-8">
-  <title>股市大亨 v1.16</title>
+  <title>股市大亨 v1.21</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <style>
     :root {
@@ -112,7 +112,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script>
     /* ============================================================================
-     * 股市大亨 v1.16
+     * 股市大亨 v1.21
      * 结构：1 配置与工具  2 皮肤  3 状态  4 提示/弹窗  5 账号  6 数据加载（分级刷新）
      *       7 行情与K线  8 交易面板  9 页面  10 资产与碎片  11 背包/VIP  12 公司
      *       13 交易所  14 家园  15 自动买卖  16 音效与音乐  17 启动
@@ -209,6 +209,7 @@
       CD = []; // 股票 / 持仓 / 合约 / K线
     let WK = [],
       GL = [],
+      BL = [],
       RW = [],
       TX = [],
       HI = []; // 周榜 / 总榜 / 奖励 / 转账 / 交易记录
@@ -481,7 +482,7 @@
       $('hd').innerHTML = '';
       head.last = '';
       $('app').innerHTML =
-        `<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.16</h2><input id=un placeholder="用户名（2-12位中英文数字）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><button class="off wide" style="margin:6px 0 0" onclick=fp()>忘记密码？</button><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20。注册后会给你一个恢复码，请务必保存。</p></div>`;
+        `<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.21</h2><input id=un placeholder="用户名（2-12位中英文数字）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><button class="off wide" style="margin:6px 0 0" onclick=fp()>忘记密码？</button><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20。注册后会给你一个恢复码，请务必保存。</p></div>`;
     }
     function fp() {
       $('app').innerHTML =
@@ -725,12 +726,14 @@
         HI = r.data || [];
       }
       if (tab == 'b') {
-        const [g, c] = await Promise.all([
+        const [g, c, bt] = await Promise.all([
           sb.from('leaderboard_global').select('*').order('rnk').limit(50),
           sb.from('reward_claims').select('*').order('created_at', { ascending: false }),
+          sb.rpc('bot_board'),
         ]);
         GL = g.data || [];
         RW = c.data || [];
+        if (bt.data) BL = bt.data;
       }
       if (tab == 'x') {
         const r = await sb.from('transfers').select('*').order('created_at', { ascending: false }).limit(50);
@@ -1103,8 +1106,11 @@
     V.h = () =>
       `<div class="c sc"><table>${HI.map((r) => `<tr><td>${tm(r.created_at)}<td>${r.symbol}<td class="${r.side == 'buy' ? 'u' : 'd'}">${r.side == 'buy' ? '买入' : '卖出'}<td>${f(r.qty)}@${f(r.price, 2)}</tr>`).join('') || '<tr><td>暂无交易</tr>'}</table></div>`;
     
+    const botTable = () =>
+      `<table>${BL.map((x) => `<tr onclick="home('${esc(x.username)}')"><td>${x.rnk < 4 ? ['🥇', '🥈', '🥉'][x.rnk - 1] : x.rnk}<td>🤖 ${esc(x.username)} <span class=badge>${vn(+x.vip)}</span><br><span class=m>${x.active ? '🟢 正在交易' : '💤 休息中'}${x.last_act ? ' · 最近 ' + tm(x.last_act) : ''}</span><td>$${f(x.total)}<br><span class="${x.pct >= 0 ? 'u' : 'd'}">${x.pct >= 0 ? '+' : ''}${f(x.pct * 100, 1)}%</span>${x.day_pct == null ? '' : ` <span class="${x.day_pct >= 0 ? 'u' : 'd'} m">24h ${x.day_pct >= 0 ? '+' : ''}${f(x.day_pct * 100, 1)}%</span>`}</tr>`).join('') || '<tr><td>暂无数据</tr>'}</table><p class=m>🤖 9 个机器人玩家，每天各在固定 3 小时（美东）自动买卖、买资产、合成碎片。8 个是新手，有赚有亏；1 个是高手。机器人不占玩家榜和每周奖励名额。点击可查看家园。</p>`;
     V.b = () => {
       const w = bd == 'w',
+        rb = bd == 'r',
         L = w ? WK : GL,
         mw = WK.find((x) => x.username == me.username),
         wr = mw ? mw.rnk : 0,
@@ -1112,7 +1118,7 @@
         cl = mw && mw.claimed;
       const row = (x) =>
         `<tr class="${x.username == me.username ? 'on' : ''}" onclick="home('${esc(x.username)}')"><td>${x.rnk < 4 ? ['🥇', '🥈', '🥉'][x.rnk - 1] : x.rnk}<td>${esc(x.username)} ${x.vip == null ? '' : `<span class=badge>${vn(+x.vip)}</span>`} ${dot(x.username)}<td>${w ? (x.pct >= 0 ? '+' : '') + f(x.pct * 100, 2) + '%<br><span class=m>$' + f(x.total) + '</span>' : '$' + f(x.total)}</tr>`;
-      return `<div class=c><div class=r><button class="${w ? '' : 'on'}" onclick="bd='g';go('b')">🌍 全球榜</button><button class="${w ? 'on' : ''}" onclick="bd='w';go('b')">📅 每周榜</button></div><table>${L.slice(0, 30).map(row).join('') || '<tr><td>暂无数据</tr>'}</table><p class=m>👆 点击玩家，查看 VIP 等级和他的家园 · 榜单每 30 秒更新一次</p></div>
+      return `<div class=c><div class=r><button class="${w || rb ? '' : 'on'}" onclick="bd='g';go('b')">🌍 全球榜</button><button class="${w ? 'on' : ''}" onclick="bd='w';go('b')">📅 每周榜</button><button class="${rb ? 'on' : ''}" onclick="bd='r';go('b')">🤖 机器人榜</button></div>${rb ? botTable() : `<table>${L.slice(0, 30).map(row).join('') || '<tr><td>暂无数据</tr>'}</table><p class=m>👆 点击玩家，查看 VIP 等级和他的家园 · 榜单每 30 秒更新一次</p>`}</div>
     <div class=c><b>🎁 每周排名奖励</b><p class=m>周榜第1名💎1000 · 第2名💎600 · 第3名💎300 · 4-10名💎100 · 🔴可领取 🟢已领取</p>我的周榜排名：${wr ? '第 ' + wr + ' 名' : '暂无'}，可领 💎${d}<br><button onclick=claim() ${cl || !d ? 'disabled' : ''}>${cl ? '🟢 本周已领取' : d ? '🔴 领取奖励' : '未上榜'}</button><table>${RW.map((r) => `<tr><td>第${r.week}周<td>第${r.rnk}名<td>💎${r.diamonds}<td>${tm(r.created_at)}</tr>`).join('')}</table></div>`;
     };
     
@@ -3257,6 +3263,12 @@
       做空: 'Short',
       先卖最早买的: 'sells the earliest bought first',
       免费: 'Free',
+      '🤖 9 个机器人玩家，每天各在固定 3 小时（美东）自动买卖、买资产、合成碎片。8 个是新手，有赚有亏；1 个是高手。机器人不占玩家榜和每周奖励名额。点击可查看家园。':
+        '🤖 9 bot players, each trading automatically for a fixed 3 hours a day (US Eastern): trading, buying assets, synthesizing fragments. 8 are beginners (wins and losses); 1 is an expert. Bots do not take player-board or weekly-reward spots. Tap to visit their home.',
+      机器人榜: 'Bot board',
+      正在交易: 'Trading now',
+      休息中: 'Resting',
+      最近: 'Last active ',
       兑换成功: 'Redeemed',
       兑换金币: 'Exchange for coins',
       兑换: 'Exchange',
