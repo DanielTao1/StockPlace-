@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh"><head><meta charset="utf-8"><title>股市大亨 v1.03 联网版</title>
+<html lang="zh"><head><meta charset="utf-8"><title>股市大亨 v1.04 联网版</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--ac:#38bdf8;--up:#ef4444;--dn:#22c55e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -20,8 +20,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;text-align:left}
 #toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:20px;z-index:9;display:none}
 #tm{position:fixed;inset:0;z-index:5;background:#0008;display:none;align-items:flex-end;justify-content:center}
 .sheet{background:var(--card);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px))}
+#nw{position:fixed;inset:0;z-index:8;background:#000a;display:none;align-items:center;justify-content:center;padding:16px}#nw .sheet{border-radius:16px;max-width:420px}canvas{touch-action:pan-y}
 </style></head><body>
-<div id="deco"></div><div id="hd"></div><div id="app"></div><div id="tm"></div><div id="toast"></div>
+<div id="deco"></div><div id="hd"></div><div id="app"></div><div id="tm"></div><div id="nw"></div><div id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // ====== 只需要改这两行（Supabase → Project Settings → API）======
@@ -46,7 +47,7 @@ bl:{n:"血月恐怖",p:50,v:["#0a0000","#240606","#fca5a5","#b91c1c","#ff3b3b","
 gh:{n:"幽灵墓园",p:50,v:["#0b1210","#16221e","#c7f9e0","#059669","#fca5a5","#6ee7b7"],e:"👻🪦🕯️",f:1}};
 let me=null,ST=[],HD={},WK=[],GL=[],RW=[],TX=[],HI=[],CD=[],sel='S01',tab='m',bd='g',tmode=1,tq=0;
 const px=s=>{const x=ST.find(a=>a.symbol==s);return x?+x.price:0};
-const A=()=>me.cash+Object.values(HD).reduce((s,h)=>s+h.qty*px(h.symbol),0);
+const A=()=>me.cash+Object.values(HD).reduce((s,h)=>s+h.qty*px(h.symbol),0)+CT.filter(c=>c.status=='open').reduce((s,c)=>s+Math.max(0,c.margin*(1+c.lev*(c.side=='long'?1:-1)*(px(c.symbol)/c.entry-1))),0)+MYA.reduce((s,u)=>s+val(u,CAT.find(c=>c.id==u.item_id)||{}),0);
 const dot=n=>{const w=WK.find(x=>x.username==n);return w&&w.rnk<=10?(w.claimed?'🟢':'🔴'):''};
 function msg(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>e.style.display='none',2200)}
 function ap(){const key=me?me.skin:'d';if(ap.k==key)return;ap.k=key;const k=SK[key]||SK.d,n=["--bg","--card","--tx","--ac","--up","--dn"],r=document.documentElement.style;n.forEach((x,i)=>r.setProperty(x,k.v[i]));$('deco').textContent=k.e.repeat(80);$('deco').className=k.f?'fl':''}
@@ -112,6 +113,57 @@ x(){return `<div class=c><b>💸 转金币</b><input id=to placeholder="对方�
 function R(){if(!me){auth();return}const mw=WK.find(x=>x.username==me.username),bad=mw&&mw.rnk<=10&&!mw.claimed?'🔴':'',TB=[['m','行情'],['p','持仓'],['h','历史'],['b','排行'+bad],['s','商城'],['x','转账']],o=document.querySelector('.sc'),st=o?o.scrollTop:0;
 $('app').innerHTML=`<div class=tabs>${TB.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('')}</div>`+V[tab]();
 const n=document.querySelector('.sc');if(n)n.scrollTop=st;if(tab=='m')draw()}
+// ===== v1.04 升级：新闻弹窗 / 多周期K线 / 房产车辆 / 杠杆合约 =====
+const TFS=[['1分',1,60],['5分',5,72],['15分',15,96],['1时',60,72],['7天',60,168]],ico={house:'🏠',shop:'🏪',car:'🚗'};
+let tf=0,NW=[],lastNews=null,nq=[],CT=[],CAT=[],MYA=[],lv=10,cm=0;
+const val=(u,c)=>c.kind=='car'?c.price*Math.max(.4,1-.005*(Date.now()-new Date(u.bought_at))/864e5):(+c.price||0);
+const imp=x=>{const j=x.impact*100,s=j>=0?'+':'';return x.kind=='shock'?`股价瞬间 ${s}${f(j,1)}%`:`开盘跳动 ${s}${f(j,1)}%，预计未来${x.drift_minutes/60}小时内再 ${x.drift_pct>=0?'+':''}${f(x.drift_pct*100,0)}%`};
+async function rp(fn,args,ok){const r=await sb.rpc(fn,args);if(r.error)return msg(er(r.error));msg(typeof r.data=='string'?r.data:typeof r.data=='number'?ok+' 💎'+r.data:ok);await ld();R()}
+const oc=side=>rp('open_contract',{p_symbol:sel,p_side:side,p_lev:lv,p_margin:cm},'开仓成功'),cc=id=>rp('close_contract',{p_id:id},'已平仓'),
+ba=id=>rp('buy_asset',{p_item:id},'购买成功'),sa=id=>rp('sell_asset',{p_id:id},'已出售'),clm=()=>rp('claim_income',{},'收益已到账');
+function stf(i){tf=i;CD=[];ld()}
+// ---- 新闻弹窗：新闻出现时股价已经变动，无法提前卖出 ----
+function shNews(){const nw=$('nw');if(nw.style.display=='flex')return;const x=nq.shift();if(!x)return;const g=x.tone=='good',S=ST.find(a=>a.symbol==x.symbol)||{name:x.symbol},c=g?'--up':'--dn';
+nw.style.display='flex';nw.innerHTML=`<div class=sheet style="border-top:6px solid var(${c})"><div class=m>📰 突发新闻 · ${S.name}（${x.symbol}）</div><h3>${x.headline}</h3><p>${x.body}</p><p class=big style="color:var(${c})">${g?'利好':'利空'}：${imp(x)}</p><div class=r><button onclick="nwGo('${x.symbol}')">查看并交易</button><button class=off onclick=nwX()>关闭</button></div></div>`}
+function nwX(){$('nw').style.display='none';shNews()}
+function nwGo(s){$('nw').style.display='none';pick(s)}
+// ---- 数据加载 ----
+async function ld(){if(!me)return;const T=TFS[tf];
+const [a,b,c,w,k,n,ct,ca,ua]=await Promise.all([
+sb.from('profiles').select('*').single(),sb.from('stocks').select('*').order('symbol'),sb.from('holdings').select('*'),
+sb.from('leaderboard_weekly').select('*').order('rnk').limit(50),sb.rpc('get_candles',{p_symbol:sel,p_bucket:T[1],p_n:T[2]}),
+sb.from('news').select('*').order('id',{ascending:false}).limit(30),sb.from('contracts').select('*').order('id',{ascending:false}).limit(30),
+sb.from('assets_catalog').select('*').order('id'),sb.from('user_assets').select('*').order('id')]);
+if(a.data)me=a.data;if(b.data)ST=b.data;if(c.data){HD={};c.data.forEach(h=>HD[h.symbol]=h)}if(w.data)WK=w.data;
+if(k.data)CD=k.data.slice().reverse().map(r=>[+r.o,+r.h,+r.l,+r.c,r.ts]);
+if(ct.data)CT=ct.data;if(ca.data)CAT=ca.data;if(ua.data)MYA=ua.data;
+if(n.data){NW=n.data;const m=NW.length?NW[0].id:0;if(lastNews===null)lastNews=m;else{NW.filter(x=>x.id>lastNews).reverse().forEach(x=>nq.push(x));lastNews=Math.max(lastNews,m)}}
+await ft();ap();head();TM(0);shNews();if('mplnab'.includes(tab)&&document.activeElement.tagName!='INPUT')R()}
+async function ft(){
+if(tab=='h'){const r=await sb.from('trades').select('*').order('created_at',{ascending:false}).limit(60);HI=r.data||[]}
+if(tab=='b'){const [g,c]=await Promise.all([sb.from('leaderboard_global').select('*').order('rnk').limit(20),sb.from('reward_claims').select('*').order('created_at',{ascending:false})]);GL=g.data||[];RW=c.data||[]}
+if(tab=='x'){const r=await sb.from('transfers').select('*').order('created_at',{ascending:false}).limit(50);TX=r.data||[]}}
+// ---- K线：多周期 + 点击查看开高低收 + 最新价虚线 ----
+function draw(){const cv=$('cv');if(!cv||!CD.length)return;const w=cv.width=cv.clientWidth*2,h=cv.height=520,x=cv.getContext('2d'),k=CD,n=Math.max(k.length,30),bw=w/n;
+let mx=Math.max(...k.map(a=>a[1])),mn=Math.min(...k.map(a=>a[2]));const pd=(mx-mn)*.1||1;mx+=pd;mn-=pd;const Y=v=>h-(v-mn)/(mx-mn)*h;
+x.strokeStyle='rgba(128,128,128,.25)';x.fillStyle=css('--tx');x.font='20px sans-serif';
+for(let g=0;g<5;g++){const y=h*g/4;x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke();x.fillText((mx-(mx-mn)*g/4).toFixed(2),4,Math.min(h-4,y+18))}
+k.forEach((a,i)=>{const up=a[3]>=a[0];x.fillStyle=x.strokeStyle=css(up?'--up':'--dn');const cx=i*bw+bw/2;x.beginPath();x.moveTo(cx,Y(a[1]));x.lineTo(cx,Y(a[2]));x.stroke();const y1=Y(Math.max(a[0],a[3])),y2=Y(Math.min(a[0],a[3]));x.fillRect(cx-bw*.35,y1,bw*.7,Math.max(2,y2-y1))});
+const lp=k[k.length-1][3],ly=Y(lp);x.setLineDash([8,6]);x.strokeStyle=css('--ac');x.beginPath();x.moveTo(0,ly);x.lineTo(w,ly);x.stroke();x.setLineDash([]);x.fillStyle=css('--ac');x.fillText(lp.toFixed(2),w-90,Math.max(20,ly-6));
+cv.onpointerdown=cv.onpointermove=e=>{const r=cv.getBoundingClientRect(),i=Math.min(k.length-1,Math.max(0,Math.floor((e.clientX-r.left)/r.width*n))),a=k[i],o=$('ohlc');if(o)o.innerHTML=`${tm(a[4])} 开 ${f(a[0],2)} 高 ${f(a[1],2)} 低 ${f(a[2],2)} 收 ${f(a[3],2)}`}}
+// ---- 页面 ----
+const m0=V.m;
+V.m=()=>m0().replace('<canvas id=cv></canvas>',`<div class=r style="margin:6px 0">${TFS.map((t,i)=>`<button class="${i==tf?'on':'off'}" style="padding:6px 2px;margin:0" onclick="stf(${i})">${t[0]}</button>`).join('')}</div><div id=ohlc class=m style="min-height:18px">点击K线查看价格 · 虚线为最新价</div><canvas id=cv></canvas>`).replace('<p class=m>','<button class=bu style="width:100%" onclick="go(\'l\')">⚡ 合约 做多/做空（最高100倍）</button><p class=m>').replace('每根K线 = 1分钟 · 涨跌相对基准价','列表涨跌相对基准价');
+V.n=()=>`<div class=c><b>📰 财经新闻</b><p class=m>突发新闻会让股价瞬间暴涨暴跌（常见20%-30%）；收购、发展规划等趋势新闻会在之后几小时持续推动股价，可以逢低买入或做空。</p></div>`+(NW.map(x=>{const g=x.tone=='good',S=ST.find(a=>a.symbol==x.symbol)||{name:''};return `<div class=c onclick="pick('${x.symbol}')"><b class="${g?'u':'d'}">${g?'利好':'利空'}</b> <span class=m>${S.name} · ${tm(x.created_at)}</span><br><b>${x.headline}</b><p class=m>${x.body}</p><span class="${g?'u':'d'}">${imp(x)}</span></div>`}).join('')||'<div class=c>暂无新闻</div>');
+V.a=()=>{const cf=id=>CAT.find(c=>c.id==id)||{},pend=MYA.reduce((s,u)=>s+u.bought_price*(cf(u.item_id).rate||0)*Math.min(72,(Date.now()-new Date(u.last_claim))/36e5),0);
+return `<div class=c><b>🏠 投资资产</b><p class=m>房子、商铺每小时产生被动收益（最多累积72小时）；车辆每天折旧约0.5%，最低保值40%。房价铺价每小时小幅波动。</p>待领取收益 <b>$${f(pend)}</b><br><button onclick=clm()>领取收益</button></div><div class=c><b>我的资产</b><table>${MYA.map(u=>{const c=cf(u.item_id);return `<tr><td>${ico[c.kind]||''} ${c.name||''}<td>$${f(val(u,c))}<td><button onclick="sa(${u.id})" style="padding:4px 8px;margin:0">出售</button></tr>`}).join('')||'<tr><td>暂无</tr>'}</table></div><div class="c sc"><b>购买</b><table>${CAT.map(c=>`<tr><td>${ico[c.kind]} ${c.name}<td>$${f(c.price)}<td class=m>${c.kind=='car'?'折旧':'日收益'+f(c.rate*2400,2)+'%'}<td><button onclick="ba(${c.id})" style="padding:4px 8px;margin:0">买</button></tr>`).join('')}</table></div>`};
+V.l=()=>{const op=CT.filter(c=>c.status=='open'),cl=CT.filter(c=>c.status!='open').slice(0,10),eqf=c=>c.margin*(1+c.lev*(c.side=='long'?1:-1)*(px(c.symbol)/c.entry-1));
+return `<div class=c><b>⚡ 合约交易</b> <span class=m>标的 ${sel} · 现价 $${f(px(sel),2)}（回行情页点股票可切换）</span><div class=r style="margin:6px 0">${[2,5,10,20,50,100].map(l=>`<button class="${l==lv?'on':'off'}" style="padding:6px 2px;margin:0" onclick="lv=${l};R()">${l}x</button>`).join('')}</div><input id=cmg type=number placeholder="保证金（金币，至少100）" value="${cm||''}" oninput="cm=Math.floor(+this.value)"><div class=r><button class=bu onclick="oc('long')">📈 做多 ${lv}x</button><button class=bd onclick="oc('short')">📉 做空 ${lv}x</button></div><p class=m>仓位 $${f(cm*lv)} · 反向波动约 ${f(100/lv,2)}% 即爆仓归零 · 做空 = 股价下跌赚钱</p></div><div class="c sc"><b>持仓合约</b><table>${op.map(c=>{const e=eqf(c),g=(e/c.margin-1)*100;return `<tr><td>${c.symbol}<td class="${c.side=='long'?'u':'d'}">${c.side=='long'?'多':'空'}${c.lev}x<td class="${g>=0?'u':'d'}">${g>=0?'+':''}${f(g,1)}%<td>$${f(e)}<td><button onclick="cc(${c.id})" style="padding:4px 8px;margin:0">平仓</button></tr>`}).join('')||'<tr><td>暂无</tr>'}</table></div><div class=c><b>最近结算</b><table>${cl.map(c=>`<tr><td>${c.symbol}<td>${c.side=='long'?'多':'空'}${c.lev}x<td>${c.status=='liquidated'?'💥爆仓':'平仓'}<td class="${c.pnl>=0?'u':'d'}">${f(c.pnl)}</tr>`).join('')||'<tr><td>暂无</tr>'}</table></div>`};
+function R(){if(!me){auth();return}const mw=WK.find(x=>x.username==me.username),bad=mw&&mw.rnk<=10&&!mw.claimed?'🔴':'',
+TB=[['m','行情'],['n','新闻'],['p','持仓'],['l','合约'],['a','资产'],['b','排行'+bad],['h','历史'],['s','商城'],['x','转账']],o=document.querySelector('.sc'),st=o?o.scrollTop:0;
+$('app').innerHTML=`<div class=tabs>${TB.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('')}</div>`+V[tab]();
+const n=document.querySelector('.sc');if(n)n.scrollTop=st;if(tab=='m')draw()}
+
 (async()=>{ap();const s=(await sb.auth.getSession()).data.session;if(s)start();else auth()})();
-setInterval(ld,5000);
+setInterval(ld,3000);
 </script></body></html>
