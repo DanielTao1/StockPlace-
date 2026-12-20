@@ -1,427 +1,2604 @@
 <!DOCTYPE html>
-<html lang="zh"><head><meta charset="utf-8"><title>股市大亨 v1.11 联网版</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<style>
-:root{--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--ac:#38bdf8;--up:#ef4444;--dn:#22c55e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,sans-serif}
-#deco{position:fixed;inset:0;z-index:0;overflow:hidden;opacity:.1;font-size:30px;line-height:50px;letter-spacing:16px;pointer-events:none;word-break:break-all}
-.fl{animation:fl 3s infinite}@keyframes fl{0%,90%{opacity:.1}93%{opacity:.35}96%{opacity:.03}}
-#hd,#app{position:relative;z-index:1;max-width:760px;margin:0 auto;padding:6px 8px}
-.c{background:var(--card);border-radius:12px;padding:12px;margin:8px 0}
-canvas{width:100%;height:260px;display:block}
-input{width:100%;padding:9px;margin:4px 0;border-radius:8px;border:1px solid #8884;background:#0002;color:var(--tx)}
-button{padding:9px 12px;border:0;border-radius:8px;background:var(--ac);color:#fff;font-weight:600;margin:4px 4px 4px 0}
-button:disabled{opacity:.4}
-.r{display:flex;gap:6px;align-items:center}.r input,.r button{flex:1}
-.tabs{display:flex;gap:4px;overflow-x:auto}.tabs button{background:var(--card);color:var(--tx);flex:1;white-space:nowrap;margin:0}.tabs .on,button.on{background:var(--ac);color:#fff}
-table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;text-align:left}tr.on{background:#8883}tr{border-bottom:1px solid #8882}
-.sc{max-height:340px;overflow:auto}.u{color:var(--up)}.d{color:var(--dn)}.big{font-size:22px;font-weight:700}.m{opacity:.7;font-size:12px}
-.bu{background:var(--up)}.bd{background:var(--dn)}.off{background:#8886}.g{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.g .c{margin:0;text-align:center}
-#toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:20px;z-index:9;display:none}
-#tm{position:fixed;inset:0;z-index:5;background:#0008;display:none;align-items:flex-end;justify-content:center}
-.sheet{background:var(--card);width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px))}
-#nw{position:fixed;inset:0;z-index:8;background:#000a;display:none;align-items:center;justify-content:center;padding:16px}#nw .sheet{border-radius:16px;max-width:420px}canvas{touch-action:pan-y}
-</style></head><body>
-<div id="deco"></div><div id="hd"></div><div id="app"></div><div id="tm"></div><div id="nw"></div><div id="toast"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script>
-// ====== 只需要改这两行（Supabase → Project Settings → API）======
-const SUPABASE_URL='https://thxhaeswnabjntyflbev.supabase.co';
-const SUPABASE_KEY='sb_publishable_UoaJ3LAEdbiKZcsGKNwwTQ_-IGKVLei';
-// ================================================================
-const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-const $=id=>document.getElementById(id),f=(n,d=0)=>(+n).toLocaleString('zh',{maximumFractionDigits:d,minimumFractionDigits:d}),
-tm=t=>new Date(t).toLocaleString('zh',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}),
-css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim(),
-em=n=>'u'+[...n].map(c=>c.codePointAt(0).toString(16).padStart(4,'0')).join('')+'@stockgame.app',
-rw=r=>r<1?0:r<=3?[100,60,30][r-1]:r<=10?10:0,
-er=e=>{const m=e.message||'';return /duplicate/i.test(m)?'本周奖励已领取':/check|violat/i.test(m)?'资金或钻石不足':m};
-const SK={
-d:{n:"默认夜盘",p:0,v:["#0f172a","#1e293b","#e2e8f0","#38bdf8","#ef4444","#22c55e"],e:"📈💹💰"},
-cny:{n:"春节红火",p:20,v:["#7f1d1d","#991b1b","#fef3c7","#d97706","#fde047","#4ade80"],e:"🧧🏮🎆"},
-xm:{n:"圣诞雪夜",p:20,v:["#0c2d1f","#14532d","#f0fdf4","#dc2626","#f87171","#86efac"],e:"🎄❄️🎁"},
-tea:{n:"奶茶时光",p:30,v:["#fdf2e9","#f5dcc3","#5b3a29","#c2764a","#e11d48","#16a34a"],e:"🧋🍮🫧"},
-bg:{n:"汉堡派对",p:30,v:["#fff7d6","#ffe08a","#4a2c0a","#e4572e","#dc2626","#15803d"],e:"🍔🍟🥤"},
-hw:{n:"万圣南瓜",p:40,v:["#1a0b2e","#2e1a47","#ffedd5","#ea580c","#fb923c","#a3e635"],e:"🎃🦇🕸️"},
-bl:{n:"血月恐怖",p:50,v:["#0a0000","#240606","#fca5a5","#b91c1c","#ff3b3b","#8a8a8a"],e:"🩸💀🕷️",f:1},
-gh:{n:"幽灵墓园",p:50,v:["#0b1210","#16221e","#c7f9e0","#059669","#fca5a5","#6ee7b7"],e:"👻🪦🕯️",f:1}};
-let me=null,ST=[],HD={},WK=[],GL=[],RW=[],TX=[],HI=[],CD=[],sel='S01',tab='m',bd='g',tmode=1,tq=0;
-const px=s=>{const x=ST.find(a=>a.symbol==s);return x?+x.price:0};
-const A=()=>me.cash+Object.values(HD).reduce((s,h)=>s+h.qty*px(h.symbol),0)+CT.filter(c=>c.status=='open').reduce((s,c)=>s+Math.max(0,c.margin*(1+c.lev*(c.side=='long'?1:-1)*(px(c.symbol)/c.entry-1))),0)+MYA.reduce((s,u)=>s+val(u,CAT.find(c=>c.id==u.item_id)||{}),0);
-const dot=n=>{const w=WK.find(x=>x.username==n);return w&&w.rnk<=10?(w.claimed?'🟢':'🔴'):''};
-function msg(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>e.style.display='none',2200)}
-function ap(){const key=me?me.skin:'d';if(ap.k==key)return;ap.k=key;const k=SK[key]||SK.d,n=["--bg","--card","--tx","--ac","--up","--dn"],r=document.documentElement.style;n.forEach((x,i)=>r.setProperty(x,k.v[i]));$('deco').textContent=k.e.repeat(80);$('deco').className=k.f?'fl':''}
-function head(){if(!me){$('hd').innerHTML='';return}$('hd').innerHTML=`<div class=c style="margin:0"><div onclick="go('v')" style="float:left;margin:0 10px 0 0">${vipb(vlv(),56)}</div><b>${me.username}</b> <button onclick=out() style="float:right;padding:4px 10px;margin:0">退出</button><br>💵 $${f(me.cash)} · 💎 ${me.diamonds}<br>总资产 <b>$${f(A())}</b> <button onclick="home(me.username)" style="padding:4px 10px;margin:0 0 0 6px">信息家园</button></div>`}
-// ---------- 数据加载 ----------
-async function ld(){if(!me)return;
-const [a,b,c,w]=await Promise.all([sb.from('profiles').select('*').single(),sb.from('stocks').select('*').order('symbol'),sb.from('holdings').select('*'),sb.from('leaderboard_weekly').select('*').order('rnk').limit(50)]);
-if(a.data)me=a.data;if(b.data)ST=b.data;if(c.data){HD={};c.data.forEach(h=>HD[h.symbol]=h)}if(w.data)WK=w.data;
-const k=await sb.from('candles').select('o,h,l,c').eq('symbol',sel).order('ts',{ascending:false}).limit(40);if(k.data)CD=k.data.reverse().map(r=>[+r.o,+r.h,+r.l,+r.c]);
-await ft();ap();head();TM(0);if('mpb'.includes(tab)&&document.activeElement.tagName!='INPUT')R()}
-async function ft(){
-if(tab=='h'){const r=await sb.from('trades').select('*').order('created_at',{ascending:false}).limit(60);HI=r.data||[]}
-if(tab=='b'){const [g,c]=await Promise.all([sb.from('leaderboard_global').select('*').order('rnk').limit(50),sb.from('reward_claims').select('*').order('created_at',{ascending:false})]);GL=g.data||[];RW=c.data||[]}
-if(tab=='x'){const r=await sb.from('transfers').select('*').order('created_at',{ascending:false}).limit(50);TX=r.data||[]}}
-async function go(t){tab=t;await ft();R()}
-async function pick(s){sel=s;CD=[];await ld();openT()}
-// ---------- 账号 ----------
-function auth(){$('hd').innerHTML='';$('app').innerHTML=`<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.03</h2><input id=un placeholder="用户名（2-12位中英文数字）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20</p></div>`}
-async function au(reg){const n=$('un').value.trim(),p=$('pw').value;if(!/^[\w\u4e00-\u9fa5]{2,12}$/.test(n)||p.length<6)return msg('用户名2-12位，密码至少6位');
-const r=reg?await sb.auth.signUp({email:em(n),password:p,options:{data:{username:n}}}):await sb.auth.signInWithPassword({email:em(n),password:p});
-if(r.error)return msg(/registered/i.test(r.error.message)?'用户名已存在':r.error.message);
-if(!r.data.session)return msg('请先在 Supabase 关闭 Confirm email');start()}
-async function start(){let r=await sb.from('profiles').select('*').single();
-if(r.error||!r.data){await sb.rpc('ensure_profile');r=await sb.from('profiles').select('*').single()}
-if(r.error||!r.data){await sb.auth.signOut();me=null;auth();return msg('账号资料建立失败：'+(r.error?r.error.message:'无数据')+'（请把这句话截图发给开发者）')}
-me=r.data;await sb.rpc('ensure_week');tab='m';await ld();R()}
-async function out(){await sb.auth.signOut();me=null;closeT();ap();head();auth()}
-// ---------- 操作（全部走服务器函数）----------
-async function rp(fn,args,ok){const r=await sb.rpc(fn,args);if(r.error)return msg(er(r.error));msg(typeof r.data=='number'?ok+' 💎'+r.data:ok);await ld();R()}
-async function trd(s,q){q=Math.floor(q);if(!(q>0))return msg('请输入有效数量');const r=await sb.rpc('trade',{p_symbol:sel,p_side:s?'buy':'sell',p_qty:q});if(r.error)return msg(er(r.error));msg((s?'买入':'卖出')+' '+q+' 股成功');tq=0;await ld()}
-async function clr(){for(const h of Object.values(HD))await sb.rpc('trade',{p_symbol:h.symbol,p_side:'sell',p_qty:h.qty});msg('已全部清仓');await ld();R()}
-const claim=()=>rp('claim_weekly_reward',{},'领取成功'),exch=()=>rp('exchange_diamonds',{n:Math.floor(+$('ex').value)},'兑换成功'),
-buy=k=>rp('buy_skin',{k},'已购买并使用'),eq=k=>rp('equip_skin',{k},'已切换'),
-send=()=>rp('send_gift',{p_to:$('to').value.trim(),p_amount:Math.floor(+$('am').value)},'已寄出，对方需在背包领取');
-// ---------- K线 ----------
-function draw(){const cv=$('cv');if(!cv||!CD.length)return;const w=cv.width=cv.clientWidth*2,h=cv.height=520,x=cv.getContext('2d'),k=CD;let mx=Math.max(...k.map(a=>a[1])),mn=Math.min(...k.map(a=>a[2]));const pd=(mx-mn)*.1||1;mx+=pd;mn-=pd;const Y=v=>h-(v-mn)/(mx-mn)*h,bw=w/40;
-x.strokeStyle='rgba(128,128,128,.25)';x.fillStyle=css('--tx');x.font='20px sans-serif';
-for(let g=0;g<5;g++){const y=h*g/4;x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke();x.fillText((mx-(mx-mn)*g/4).toFixed(2),4,Math.min(h-4,y+18))}
-k.forEach((a,i)=>{const up=a[3]>=a[0];x.fillStyle=x.strokeStyle=css(up?'--up':'--dn');const cx=i*bw+bw/2;x.beginPath();x.moveTo(cx,Y(a[1]));x.lineTo(cx,Y(a[2]));x.stroke();const y1=Y(Math.max(a[0],a[3])),y2=Y(Math.min(a[0],a[3]));x.fillRect(cx-bw*.35,y1,bw*.7,Math.max(2,y2-y1))})}
-// ---------- 交易面板 ----------
-const mx=()=>tmode?Math.floor(me.cash/(px(sel)||1)):(HD[sel]||{qty:0}).qty;
-function openT(){tmode=1;tq=0;$('tm').style.display='flex';TM(1)}
-function closeT(){$('tm').style.display='none'}
-function tmd(m){tmode=m;tq=0;TM(0)}
-function tstep(d){tq=Math.max(0,Math.min(mx(),tq+d));TM(0)}
-function tin(){tq=Math.max(0,Math.min(mx(),Math.floor(+$('tqi').value||0)));TM(0)}
-function tsd(){tq=Math.floor(mx()*$('tsl').value/100);TM(0)}
-function tpc(p){tq=Math.floor(mx()*p/100);TM(0)}
-function tgo(){trd(tmode,tq)}
-function TM(full){const m=$('tm');if(!me||m.style.display!='flex')return;const p=px(sel),S=ST.find(a=>a.symbol==sel)||{name:''};
-if(full)m.innerHTML=`<div class=sheet><div class=r><b>${sel} ${S.name}</b><span id=tp class=big style="flex:none"></span><button onclick=closeT() style="flex:none;background:#8886">✕</button></div><div class=r><button id=tb onclick=tmd(1)>买入</button><button id=ts onclick=tmd(0)>卖出</button></div><div class=r><button onclick=tstep(-100)>−100</button><input id=tqi type=number min=0 placeholder="数量" oninput=tin()><button onclick=tstep(100)>+100</button></div><input id=tsl type=range min=0 max=100 step=1 value=0 oninput=tsd() style="padding:0"><div class=r><button onclick=tpc(25)>1/4</button><button onclick=tpc(50)>1/2</button><button onclick=tpc(75)>3/4</button><button onclick=tpc(100)>全部</button></div><p id=tinfo class=m></p><button id=tgo style="width:100%" onclick=tgo()></button></div>`;
-tq=Math.min(tq,mx());if(document.activeElement.id!='tqi')$('tqi').value=tq||'';
-$('tp').textContent='$'+f(p,2);$('tsl').value=mx()?tq/mx()*100:0;$('tinfo').textContent=`${tmode?'可买':'可卖'} ${f(mx())} 股 · 金额 $${f(tq*p,2)}`;
-$('tb').className=tmode?'bu':'off';$('ts').className=tmode?'off':'bd';$('tgo').className=tmode?'bu':'bd';$('tgo').textContent='确认'+(tmode?'买入':'卖出')}
-// ---------- 页面 ----------
-const V={
-m(){const S=ST.find(a=>a.symbol==sel)||{name:'',price:0,base:1},hd=HD[sel],g=(S.price-S.base)/S.base;
-return `<div class=c><b>${sel} ${S.name}</b> <span class="${g>=0?'u':'d'} big">$${f(S.price,2)}</span><canvas id=cv></canvas><button style="width:100%" onclick="openT()">交易 ${S.name}</button><p class=m>${hd?`持有 ${hd.qty} 股 · 成本 $${f(hd.avg_cost,2)}`:'未持有'} · 每根K线 = 1分钟 · 涨跌相对基准价</p></div><div class="c sc"><table>${ST.map(s=>{const g=(s.price-s.base)/s.base*100,c=g>=0?'u':'d';return `<tr class="${s.symbol==sel?'on':''}" onclick="pick('${s.symbol}')"><td>${s.symbol}<td>${s.name}<td class=${c}>${f(s.price,2)}<td class=${c}>${g>=0?'+':''}${f(g,2)}%</tr>`}).join('')}</table></div>`},
-p(){const k=Object.values(HD),mv=k.reduce((s,h)=>s+h.qty*px(h.symbol),0),a=me.cash+mv;
-return `<div class=c>总资产 <b>$${f(a)}</b><br>现金 $${f(me.cash)} · 持仓市值 $${f(mv)}<br>总盈亏 <span class="${a>=1e6?'u':'d'}">${f(a-1e6)}（${f((a-1e6)/1e4,2)}%）</span></div><div class="c sc"><table><tr><th>股票<th>数量<th>成本<th>现价<th>盈亏</tr>${k.map(h=>{const p=px(h.symbol),g=(p-h.avg_cost)*h.qty;return `<tr onclick="pick('${h.symbol}')"><td>${h.symbol}<td>${h.qty}<td>${f(h.avg_cost,2)}<td>${f(p,2)}<td class="${g>=0?'u':'d'}">${f(g)}</tr>`}).join('')||'<tr><td>暂无持仓</tr>'}</table></div><button class=bd onclick=clr()>全部清仓</button>`},
-h(){return `<div class="c sc"><table>${HI.map(r=>`<tr><td>${tm(r.created_at)}<td>${r.symbol}<td class="${r.side=='buy'?'u':'d'}">${r.side=='buy'?'买入':'卖出'}<td>${r.qty}@${f(r.price,2)}</tr>`).join('')||'<tr><td>暂无交易</tr>'}</table></div>`},
-b(){const w=bd=='w',L=w?WK:GL,mw=WK.find(x=>x.username==me.username),wr=mw?mw.rnk:0,d=rw(wr),cl=mw&&mw.claimed;
-return `<div class=c><div class=r><button class="${w?'':'on'}" onclick="bd='g';R()">🌍 全球榜</button><button class="${w?'on':''}" onclick="bd='w';R()">📅 每周榜</button></div><table>${L.slice(0,30).map(x=>`<tr class="${x.username==me.username?'on':''}" onclick="home('${x.username}')"><td>${x.rnk<4?['🥇','🥈','🥉'][x.rnk-1]:x.rnk}<td>${x.username} ${dot(x.username)}<td>${w?(x.pct>=0?'+':'')+f(x.pct*100,2)+'%<br><span class=m>$'+f(x.total)+'</span>':'$'+f(x.total)}</tr>`).join('')||'<tr><td>暂无数据</tr>'}</table></div><div class=c><b>🎁 每周排名奖励</b><p class=m>周榜第1名💎100 · 第2名💎60 · 第3名💎30 · 4-10名💎10 · 🔴可领取 🟢已领取</p>我的周榜排名：${wr?'第 '+wr+' 名':'暂无'}，可领 💎${d}<br><button onclick=claim() ${cl||!d?'disabled':''}>${cl?'🟢 本周已领取':d?'🔴 领取奖励':'未上榜'}</button><table>${RW.map(r=>`<tr><td>第${r.week}周<td>第${r.rnk}名<td>💎${r.diamonds}<td>${tm(r.created_at)}</tr>`).join('')}</table></div>`},
-s(){return `<div class=c><b>💎→💰 兑换金币</b> <span class=m>1💎 = 20,000金币</span><div class=r><input id=ex type=number min=1 placeholder="钻石数"><button onclick=exch()>兑换</button></div></div><div class=g>${Object.entries(SK).map(([k,s])=>{const o=me.skins.includes(k);return `<div class=c><div class=big>${Array.from(s.e)[0]}</div><b>${s.n}</b><br><span class=m>${s.p?'💎'+s.p:'免费'}</span><br>${me.skin==k?'<button disabled>使用中</button>':o?`<button onclick="eq('${k}')">使用</button>`:`<button onclick="buy('${k}')">购买</button>`}</div>`}).join('')}</div>`},
-x(){return `<div class=c><b>💸 转金币</b> <span class=m>对方需在背包领取</span><input id=to placeholder="对方用户名"><input id=am type=number placeholder="金额"><button onclick=send()>转账</button></div><div class="c sc"><table>${TX.map(r=>{const o=r.from_id==me.id;return `<tr><td>${tm(r.created_at)}<td>${o?'转出':'转入'}<td class="${o?'d':'u'}">${o?'-':'+'}${f(r.amount)}</tr>`}).join('')||'<tr><td>暂无记录</tr>'}</table></div>`}};
-function R(){if(!me){auth();return}const mw=WK.find(x=>x.username==me.username),bad=mw&&mw.rnk<=10&&!mw.claimed?'🔴':'',TB=[['m','行情'],['p','持仓'],['h','历史'],['b','排行'+bad],['s','商城'],['x','转账']],o=document.querySelector('.sc'),st=o?o.scrollTop:0;
-$('app').innerHTML=`<div class=tabs>${TB.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('')}</div>`+V[tab]();
-const n=document.querySelector('.sc');if(n)n.scrollTop=st;if(tab=='m')draw()}
-// ===== v1.04 升级：新闻弹窗 / 多周期K线 / 房产车辆 / 杠杆合约 =====
-const TFS=[['1分',1,60],['5分',5,72],['15分',15,96],['1时',60,72],['7天',60,168]],ico={house:'🏠',shop:'🏪',car:'🚗'};
-let tf=0,NW=[],lastNews=null,nq=[],CT=[],CAT=[],MYA=[],lv=10,cm=0;
-const val=(u,c)=>c.kind=='car'?c.price*Math.max(.4,1-.005*(Date.now()-new Date(u.bought_at))/864e5):(+c.price||0);
-const imp=x=>{const j=x.impact*100,s=j>=0?'+':'';return x.kind=='shock'?`股价瞬间 ${s}${f(j,1)}%`:`开盘跳动 ${s}${f(j,1)}%，预计未来${x.drift_minutes/60}小时内再 ${x.drift_pct>=0?'+':''}${f(x.drift_pct*100,0)}%`};
-async function rp(fn,args,ok){const r=await sb.rpc(fn,args);if(r.error)return msg(er(r.error));msg(typeof r.data=='string'?r.data:typeof r.data=='number'?ok+' 💎'+r.data:ok);await ld();R()}
-const oc=side=>rp('open_contract',{p_symbol:sel,p_side:side,p_lev:lv,p_margin:cm},'开仓成功'),cc=id=>rp('close_contract',{p_id:id},'已平仓'),
-ba=id=>rp('buy_asset_v2',{p_item:id},'购买成功'),sa=id=>rp('sell_asset',{p_id:id},'已出售'),clm=()=>rp('claim_income_v2',{},'收益已到账');
-function stf(i){tf=i;CD=[];ld()}
-// ---- 新闻弹窗：新闻出现时股价已经变动，无法提前卖出 ----
-function shNews(){const nw=$('nw');if(nw.style.display=='flex')return;const x=nq.shift();if(!x)return;const g=x.tone=='good',S=ST.find(a=>a.symbol==x.symbol)||{name:x.symbol},c=g?'--up':'--dn';
-nw.style.display='flex';nw.innerHTML=`<div class=sheet style="border-top:6px solid var(${c})"><div class=m>📰 突发新闻 · ${S.name}（${x.symbol}）</div><h3>${x.headline}</h3><p>${x.body}</p><p class=big style="color:var(${c})">${g?'利好':'利空'}：${imp(x)}</p><div class=r><button onclick="nwGo('${x.symbol}')">查看并交易</button><button class=off onclick=nwX()>关闭</button></div></div>`}
-function nwX(){$('nw').style.display='none';shNews()}
-function nwGo(s){$('nw').style.display='none';pick(s)}
-// ---- 数据加载 ----
-async function ld(){if(!me)return;const T=TFS[tf];
-const [a,b,c,w,k,n,ct,ca,ua]=await Promise.all([
-sb.from('profiles').select('*').single(),sb.from('stocks').select('*').order('symbol'),sb.from('holdings').select('*'),
-sb.from('leaderboard_weekly').select('*').order('rnk').limit(50),sb.rpc('get_candles',{p_symbol:sel,p_bucket:T[1],p_n:T[2]}),
-sb.from('news').select('*').order('id',{ascending:false}).limit(30),sb.from('contracts').select('*').order('id',{ascending:false}).limit(30),
-sb.from('assets_catalog').select('*').order('id'),sb.from('user_assets').select('*').order('id')]);
-if(a.data)me=a.data;if(b.data)ST=b.data;if(c.data){HD={};c.data.forEach(h=>HD[h.symbol]=h)}if(w.data)WK=w.data;
-if(k.data)CD=k.data.slice().reverse().map(r=>[+r.o,+r.h,+r.l,+r.c,r.ts]);
-if(ct.data)CT=ct.data;if(ca.data)CAT=ca.data;if(ua.data)MYA=ua.data;
-if(n.data){NW=n.data;const m=NW.length?NW[0].id:0;if(lastNews===null)lastNews=m;else{NW.filter(x=>x.id>lastNews).reverse().forEach(x=>nq.push(x));lastNews=Math.max(lastNews,m)}}
-await ft();ap();head();TM(0);shNews();if('mplnab'.includes(tab)&&document.activeElement.tagName!='INPUT')R()}
-async function ft(){
-if(tab=='h'){const r=await sb.from('trades').select('*').order('created_at',{ascending:false}).limit(60);HI=r.data||[]}
-if(tab=='b'){const [g,c]=await Promise.all([sb.from('leaderboard_global').select('*').order('rnk').limit(50),sb.from('reward_claims').select('*').order('created_at',{ascending:false})]);GL=g.data||[];RW=c.data||[]}
-if(tab=='x'){const r=await sb.from('transfers').select('*').order('created_at',{ascending:false}).limit(50);TX=r.data||[]}}
-// ---- K线：多周期 + 点击查看开高低收 + 最新价虚线 ----
-function draw(){const cv=$('cv');if(!cv||!CD.length)return;const w=cv.width=cv.clientWidth*2,h=cv.height=520,x=cv.getContext('2d'),k=CD,n=Math.max(k.length,30),bw=w/n;
-let mx=Math.max(...k.map(a=>a[1])),mn=Math.min(...k.map(a=>a[2]));const pd=(mx-mn)*.1||1;mx+=pd;mn-=pd;const Y=v=>h-(v-mn)/(mx-mn)*h;
-x.strokeStyle='rgba(128,128,128,.25)';x.fillStyle=css('--tx');x.font='20px sans-serif';
-for(let g=0;g<5;g++){const y=h*g/4;x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke();x.fillText((mx-(mx-mn)*g/4).toFixed(2),4,Math.min(h-4,y+18))}
-k.forEach((a,i)=>{const up=a[3]>=a[0];x.fillStyle=x.strokeStyle=css(up?'--up':'--dn');const cx=i*bw+bw/2;x.beginPath();x.moveTo(cx,Y(a[1]));x.lineTo(cx,Y(a[2]));x.stroke();const y1=Y(Math.max(a[0],a[3])),y2=Y(Math.min(a[0],a[3]));x.fillRect(cx-bw*.35,y1,bw*.7,Math.max(2,y2-y1))});
-const lp=k[k.length-1][3],ly=Y(lp);x.setLineDash([8,6]);x.strokeStyle=css('--ac');x.beginPath();x.moveTo(0,ly);x.lineTo(w,ly);x.stroke();x.setLineDash([]);x.fillStyle=css('--ac');x.fillText(lp.toFixed(2),w-90,Math.max(20,ly-6));
-cv.onpointerdown=cv.onpointermove=e=>{const r=cv.getBoundingClientRect(),i=Math.min(k.length-1,Math.max(0,Math.floor((e.clientX-r.left)/r.width*n))),a=k[i],o=$('ohlc');if(o)o.innerHTML=`${tm(a[4])} 开 ${f(a[0],2)} 高 ${f(a[1],2)} 低 ${f(a[2],2)} 收 ${f(a[3],2)}`}}
-// ---- 页面 ----
-const m0=V.m;
-V.m=()=>m0().replace('<canvas id=cv></canvas>',`<div class=r style="margin:6px 0">${TFS.map((t,i)=>`<button class="${i==tf?'on':'off'}" style="padding:6px 2px;margin:0" onclick="stf(${i})">${t[0]}</button>`).join('')}</div><div id=ohlc class=m style="min-height:18px">点击K线查看价格 · 虚线为最新价</div><canvas id=cv></canvas>`).replace('<p class=m>','<button class=bu style="width:100%" onclick="go(\'l\')">⚡ 合约 做多/做空（最高100倍）</button><p class=m>').replace('每根K线 = 1分钟 · 涨跌相对基准价','列表涨跌相对基准价');
-V.n=()=>`<div class=c><b>📰 财经新闻</b><p class=m>突发新闻会让股价瞬间暴涨暴跌（常见20%-30%）；收购、发展规划等趋势新闻会在之后几小时持续推动股价，可以逢低买入或做空。</p></div>`+(NW.map(x=>{const g=x.tone=='good',S=ST.find(a=>a.symbol==x.symbol)||{name:''};return `<div class=c onclick="pick('${x.symbol}')"><b class="${g?'u':'d'}">${g?'利好':'利空'}</b> <span class=m>${S.name} · ${tm(x.created_at)}</span><br><b>${x.headline}</b><p class=m>${x.body}</p><span class="${g?'u':'d'}">${imp(x)}</span></div>`}).join('')||'<div class=c>暂无新闻</div>');
-V.a=()=>{const cf=id=>CAT.find(c=>c.id==id)||{},pend=MYA.reduce((s,u)=>s+u.bought_price*(cf(u.item_id).rate||0)*Math.min(72,(Date.now()-new Date(u.last_claim))/36e5),0);
-return `<div class=c><b>🏠 投资资产</b><p class=m>房子、商铺每小时产生被动收益（最多累积72小时）；车辆每天折旧约0.5%，最低保值40%。房价铺价每小时小幅波动。</p>待领取收益 <b>$${f(pend)}</b><br><button onclick=clm()>领取收益</button></div><div class=c><b>我的资产</b><table>${MYA.map(u=>{const c=cf(u.item_id);return `<tr><td>${ico[c.kind]||''} ${c.name||''}<td>$${f(val(u,c))}<td><button onclick="sa(${u.id})" style="padding:4px 8px;margin:0">出售</button></tr>`}).join('')||'<tr><td>暂无</tr>'}</table></div><div class="c sc"><b>购买</b><table>${CAT.map(c=>`<tr><td>${ico[c.kind]} ${c.name}<td>$${f(c.price)}<td class=m>${c.kind=='car'?'折旧':'日收益'+f(c.rate*2400,2)+'%'}<td><button onclick="ba(${c.id})" style="padding:4px 8px;margin:0">买</button></tr>`).join('')}</table></div>`};
-V.l=()=>{const op=CT.filter(c=>c.status=='open'),cl=CT.filter(c=>c.status!='open').slice(0,10),eqf=c=>c.margin*(1+c.lev*(c.side=='long'?1:-1)*(px(c.symbol)/c.entry-1));
-return `<div class=c><b>⚡ 合约交易</b> <span class=m>标的 ${sel} · 现价 $${f(px(sel),2)}（回行情页点股票可切换）</span><div class=r style="margin:6px 0">${[2,5,10,20,50,100].map(l=>`<button class="${l==lv?'on':'off'}" style="padding:6px 2px;margin:0" onclick="lv=${l};R()">${l}x</button>`).join('')}</div><input id=cmg type=number placeholder="保证金（金币，至少100）" value="${cm||''}" oninput="cm=Math.floor(+this.value)"><div class=r><button class=bu onclick="oc('long')">📈 做多 ${lv}x</button><button class=bd onclick="oc('short')">📉 做空 ${lv}x</button></div><p class=m>仓位 $${f(cm*lv)} · 反向波动约 ${f(100/lv,2)}% 即爆仓归零 · 做空 = 股价下跌赚钱</p></div><div class="c sc"><b>持仓合约</b><table>${op.map(c=>{const e=eqf(c),g=(e/c.margin-1)*100;return `<tr><td>${c.symbol}<td class="${c.side=='long'?'u':'d'}">${c.side=='long'?'多':'空'}${c.lev}x<td class="${g>=0?'u':'d'}">${g>=0?'+':''}${f(g,1)}%<td>$${f(e)}<td><button onclick="cc(${c.id})" style="padding:4px 8px;margin:0">平仓</button></tr>`}).join('')||'<tr><td>暂无</tr>'}</table></div><div class=c><b>最近结算</b><table>${cl.map(c=>`<tr><td>${c.symbol}<td>${c.side=='long'?'多':'空'}${c.lev}x<td>${c.status=='liquidated'?'💥爆仓':'平仓'}<td class="${c.pnl>=0?'u':'d'}">${f(c.pnl)}</tr>`).join('')||'<tr><td>暂无</tr>'}</table></div>`};
-function R(){if(!me){auth();return}const mw=WK.find(x=>x.username==me.username),bad=mw&&mw.rnk<=10&&!mw.claimed?'🔴':'',
-TB=[['v','VIP'],['m','行情'],['n','新闻'],['p','持仓'],['l','合约'],['a','资产'],['b','排行'+bad],['h','历史'],['u','账号'],['s','商城'],['x','转账']],o=document.querySelector('.sc'),st=o?o.scrollTop:0;
-$('app').innerHTML=`<div class=tabs>${TB.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('')}</div>`+V[tab]();
-const n=document.querySelector('.sc');if(n)n.scrollTop=st;if(tab=='m')draw()}
-
-// ===== v1.05：找回密码 / 恢复码 / 删除账号 =====
-function auth(){$('hd').innerHTML='';$('app').innerHTML=`<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.11</h2><input id=un placeholder="用户名（2-12位中英文数字）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><button class=off style="width:100%;margin:6px 0 0" onclick=fp()>忘记密码？</button><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20。注册后会给你一个恢复码，请务必保存。</p></div>`}
-function fp(){$('app').innerHTML=`<div class=c style="max-width:360px;margin:60px auto"><h2>🔑 找回密码</h2><input id=un placeholder="用户名"><input id=rc placeholder="恢复码（如 A1B2-C3D4-E5F6）"><input id=np type=password placeholder="新密码（至少6位）"><button style="width:100%" onclick=rs()>重置密码</button><button class=off style="width:100%;margin:6px 0 0" onclick=auth()>返回登录</button><p class=m>恢复码在注册时给过你，或登录后在「账号」页生成。连续输错5次会锁定15分钟。</p></div>`}
-async function rs(){const r=await sb.rpc('reset_password',{p_username:$('un').value.trim(),p_code:$('rc').value.trim(),p_new:$('np').value});if(r.error)return msg(r.error.message);msg(r.data);if(/成功/.test(r.data))auth()}
-async function au(reg){const n=$('un').value.trim(),p=$('pw').value;if(!/^[\w\u4e00-\u9fa5]{2,12}$/.test(n)||p.length<6)return msg('用户名2-12位，密码至少6位');
-const r=reg?await sb.auth.signUp({email:em(n),password:p,options:{data:{username:n}}}):await sb.auth.signInWithPassword({email:em(n),password:p});
-if(r.error)return msg(/registered/i.test(r.error.message)?'用户名已存在':r.error.message);
-if(!r.data.session)return msg('请先在 Supabase 关闭 Confirm email');await start();if(reg)mrc()}
-function showCode(c){const nw=$('nw');nw.style.display='flex';nw.innerHTML=`<div class=sheet><h3>🔑 你的恢复码</h3><p class=big style="user-select:all;letter-spacing:2px">${c}</p><p class=m>忘记密码时需要它来重置密码。只显示这一次，请截图或抄下来！重新生成会让旧恢复码作废。</p><div class=r><button onclick="navigator.clipboard&&navigator.clipboard.writeText('${c}');msg('已复制')">复制</button><button class=off onclick=nwX()>我已保存</button></div></div>`}
-async function mrc(){const r=await sb.rpc('make_recovery_code');if(r.error)return msg(r.error.message);showCode(r.data)}
-async function dacc(){const p=$('dp').value;if(!p)return msg('请输入密码');if(!confirm('确定永久删除账号？所有资产和记录都会消失，无法恢复！'))return;
-const r=await sb.rpc('delete_account',{p_password:p});if(r.error)return msg(r.error.message);if(r.data!='ok')return msg(r.data);
-await sb.auth.signOut();me=null;closeT();ap();head();auth();msg('账号已删除')}
-V.u=()=>`<div class=c><b>👤 账号</b><p class=m>用户名：${me.username}</p></div><div class=c><b>🔑 恢复码</b><p class=m>忘记密码时用它重置。重新生成后旧恢复码作废，请保存好。</p><button onclick=mrc()>生成 / 重新生成恢复码</button></div><div class=c><b style="color:var(--up)">⚠️ 删除账号</b><p class=m>永久删除账号及全部资产、持仓、合约和记录，无法恢复。需要输入密码确认。</p><input id=dp type=password placeholder="输入密码确认"><button class=bu style="width:100%" onclick=dacc()>永久删除账号</button></div>`;
-
-// ===== v1.11：音效 / 背景音乐（可上传）/ 自动买卖（止损止盈等）=====
-const LS={g(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},s(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let AC=null,GEN=null,MG=0,sfxOn=LS.g('sfx',1),musOn=LS.g('mus',0),vol=LS.g('vol',.6),mvol=LS.g('mvol',.4),msrc=LS.g('msrc','gen'),mfile=null,mfurl='',AR=[],CR={},ARu=null,ARb=0,LQ=null;
-const AU=new Audio();AU.loop=true;
-document.head.insertAdjacentHTML('beforeend','<style>select{width:100%;padding:9px;margin:4px 0;border-radius:8px;border:1px solid #8884;background:var(--card);color:var(--tx)}#mb{position:fixed;left:10px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:42px;height:42px;padding:0;margin:0;border-radius:50%;font-size:20px;background:#000a;z-index:4}</style>');
-document.body.insertAdjacentHTML('beforeend','<button id=mb onclick=tgM()></button>');
-// ---- 音效（WebAudio 合成，无需音频文件）----
-function ac(){if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state=='suspended')AC.resume();return AC}
-function tn(fr,t0,d,type,g){const a=ac();if(!a)return;const o=a.createOscillator(),G=a.createGain(),s=a.currentTime+t0;o.type=type||'sine';o.frequency.value=fr;G.gain.setValueAtTime(0,s);G.gain.linearRampToValueAtTime(g*vol,s+.01);G.gain.exponentialRampToValueAtTime(.0001,s+d);o.connect(G);G.connect(a.destination);o.start(s);o.stop(s+d+.05)}
-const SF={
-buy(){tn(988,0,.09,'square',.12);tn(1319,.09,.3,'square',.12)},
-sell(){[1319,1568,2093].forEach((q,i)=>tn(q,i*.07,.14,'triangle',.25));tn(2637,.22,.4,'sine',.15)},
-ex(){[1047,1319,1568,2093,2637,3136].forEach((q,i)=>tn(q,i*.07,.35,'sine',.22));for(let i=0;i<10;i++)tn(1800+Math.random()*1800,.5+i*.06,.12,'triangle',.12)},
-claim(){[523,659,784,1047].forEach((q,i)=>tn(q,i*.12,.3,'square',.1));tn(1047,.5,.6,'triangle',.2)},
-ok(){tn(880,0,.12,'sine',.2)},
-err(){tn(180,0,.25,'sawtooth',.15);tn(140,.12,.3,'sawtooth',.15)},
-news(){[880,660,880,660].forEach((q,i)=>tn(q,i*.14,.12,'square',.1))},
-boom(){tn(110,0,.6,'sawtooth',.3);tn(70,.08,.8,'square',.25)},
-auto(){tn(784,0,.1,'triangle',.25);tn(988,.1,.1,'triangle',.25);tn(1319,.2,.25,'triangle',.25)},
-click(){tn(700,0,.03,'square',.04)}};
-function sfx(n,force){if(!sfxOn&&!force)return;try{(SF[n]||SF.ok)()}catch(e){}}
-const SFX_MAP={exchange_diamonds:'ex',claim_weekly_reward:'claim',claim_income:'claim',claim_income_v2:'claim',claim_gift:'claim',send_gift:'sell',open_contract:'buy',close_contract:'sell',buy_asset:'buy',buy_asset_v2:'buy',synth_fragments:'claim',vip_upgrade:'claim',use_vip_item:'ok',sell_asset:'sell'};
-async function rp(fn,args,ok){const r=await sb.rpc(fn,args);if(r.error){sfx('err');return msg(er(r.error))}sfx(SFX_MAP[fn]||'ok');msg(typeof r.data=='string'?r.data:typeof r.data=='number'?ok+' 💎'+r.data:ok);await ld();R()}
-async function trd(s,q){q=Math.floor(q);if(!(q>0)){sfx('err');return msg('请输入有效数量')}const r=await sb.rpc('trade',{p_symbol:sel,p_side:s?'buy':'sell',p_qty:q});if(r.error){sfx('err');return msg(er(r.error))}sfx(s?'buy':'sell');msg((s?'买入':'卖出')+' '+q+' 股成功');tq=0;await ld()}
-async function clr(){for(const h of Object.values(HD))await sb.rpc('trade',{p_symbol:h.symbol,p_side:'sell',p_qty:h.qty});sfx('sell');msg('已全部清仓');await ld();R()}
-const sn0=shNews;shNews=function(){const v=$('nw').style.display=='flex',n=nq.length;sn0();if(!v&&nq.length<n)sfx('news')};
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('button'))sfx('click')});
-// ---- 背景音乐：内置轻音乐（合成）或上传自己的音乐（存在本机浏览器）----
-const IDB={o(){return new Promise((ok,no)=>{try{const q=indexedDB.open('stockgame',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}})},
-async get(k){try{const d=await this.o();return await new Promise(r=>{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}},
-async set(k,v){try{const d=await this.o();return await new Promise(r=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=()=>r(1);t.onerror=()=>r(0);t.onabort=()=>r(0)})}catch(e){return 0}}};
-function genStart(){const a=ac();if(!a||GEN)return;const mg=a.createGain();mg.gain.value=.35*mvol;mg.connect(a.destination);
-const ch=[[220,261.63,329.63],[174.61,220,261.63],[130.81,164.81,196],[196,246.94,293.66]],bs=[55,43.65,65.41,49],sp=60/84/2;let step=0,next=a.currentTime+.1;
-const note=(fr,t,d,type,g)=>{const o=a.createOscillator(),G=a.createGain();o.type=type;o.frequency.value=fr;G.gain.setValueAtTime(0,t);G.gain.linearRampToValueAtTime(g,t+.02);G.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(G);G.connect(mg);o.start(t);o.stop(t+d+.05)};
-const id=setInterval(()=>{while(next<a.currentTime+.3){const bar=Math.floor(step/8)%4,i=step%8,c=ch[bar];
-if(i==0){c.forEach(q=>note(q,next,sp*7,'sine',.05));note(bs[bar],next,sp*3.5,'triangle',.18)}
-if(i==4)note(bs[bar],next,sp*3,'triangle',.12);
-if(i%2==0||i==3)note(c[(i>>1)%3]*2,next,sp*1.8,'triangle',.07);
-step++;next+=sp}},100);GEN={id,mg}}
-function genStop(){if(!GEN)return;clearInterval(GEN.id);GEN.mg.gain.value=0;try{GEN.mg.disconnect()}catch(e){}GEN=null}
-function mbU(){const b=$('mb');if(b)b.textContent=musOn?'🎵':'🔇'}
-function musUpdate(){genStop();AU.pause();mbU();if(!musOn||!MG)return;
-if(msrc=='file'&&mfurl){if(AU.dataset.u!=mfurl){AU.src=mfurl;AU.dataset.u=mfurl}AU.volume=mvol;AU.play().catch(()=>msg('音乐无法播放，请换一个文件'))}else genStart()}
-function tgM(){musOn=musOn?0:1;LS.s('mus',musOn);MG=1;musUpdate();if(tab=='o')R()}
-function tgS(){sfxOn=sfxOn?0:1;LS.s('sfx',sfxOn);sfx('ok');R()}
-function smu(k){if(k=='file'&&!mfurl)return msg('请先上传音乐');msrc=k;LS.s('msrc',k);if(!musOn){musOn=1;LS.s('mus',1)}MG=1;musUpdate();R()}
-async function upM(el){const x=el.files[0];if(!x)return;if(!/^audio\//.test(x.type)&&!/\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(x.name))return msg('不支持的文件类型：'+(x.type||x.name));if(x.size>300e6)return msg('文件太大（上限300MB）');
-IDB.set('music',{blob:x,name:x.name}).then(ok=>{if(!ok)msg('保存失败：本次可播放，重开后需重新上传')});mfile={blob:x,name:x.name};if(mfurl)URL.revokeObjectURL(mfurl);mfurl=URL.createObjectURL(x);msrc='file';LS.s('msrc','file');musOn=1;LS.s('mus',1);MG=1;musUpdate();msg('已设置背景音乐');R()}
-document.addEventListener('pointerdown',()=>{if(!MG){MG=1;ac();if(musOn)musUpdate()}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){genStop();AU.pause()}else if(musOn&&MG)musUpdate()});
-IDB.get('music').then(v=>{if(v&&v.blob){mfile=v;mfurl=URL.createObjectURL(v.blob);if(msrc=='file')musUpdate()}else if(msrc=='file'){msrc='gen';LS.s('msrc','gen')}});
-mbU();
-V.o=()=>`<div class=c><b>🔊 音效</b> <span class=m>买入/卖出/兑换/奖励/新闻/爆仓/自动单</span><div class=r><button class="${sfxOn?'on':'off'}" onclick=tgS()>${sfxOn?'音效：开':'音效：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${vol}" oninput="vol=+this.value;LS.s('vol',vol)" style="padding:0"><div class=r><button class=off onclick="sfx('buy',1)">买入</button><button class=off onclick="sfx('sell',1)">卖出</button><button class=off onclick="sfx('ex',1)">兑换</button><button class=off onclick="sfx('claim',1)">奖励</button></div></div>
-<div class=c><b>🎵 背景音乐</b><div class=r><button class="${musOn?'on':'off'}" onclick=tgM()>${musOn?'音乐：开':'音乐：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${mvol}" oninput="mvol=+this.value;LS.s('mvol',mvol);AU.volume=mvol;if(GEN)GEN.mg.gain.value=.35*mvol" style="padding:0"><div class=r><button class="${msrc=='gen'?'on':'off'}" onclick="smu('gen')">内置轻音乐</button><button class="${msrc=='file'?'on':'off'}" onclick="smu('file')">我的音乐</button></div><p class=m>当前：${msrc=='file'&&mfile?mfile.name:'内置轻音乐'}</p><label style="display:block;text-align:center;padding:9px 12px;border-radius:8px;background:var(--ac);color:#fff;font-weight:600;margin:4px 0">📁 上传我的音乐（mp3/m4a/wav/flac，≤300MB）<input id=mf type=file accept="audio/*,.mp3,.m4a,.wav,.flac,.aac,.ogg" onchange="upM(this)" style="display:none"></label><p class=m>上传的音乐只保存在这台设备的浏览器里，不会上传到服务器；换设备需重新上传。</p></div>`;
-// ---- 自动买卖：止损 / 止盈 / 低价买入 / 突破买入 / 移动止损 + 合约止损止盈 ----
-function arLoad(){if(me&&ARu!=me.id){ARu=me.id;AR=LS.g('ar_'+me.id,[]);CR=LS.g('cr_'+me.id,{})}}
-const arLab=r=>{const q=r.qty?r.qty+'股':'全部';return r.k=='tr'?`${r.sym} 移动止损：从最高 $${f(r.peak,2)} 回落${r.pct}% → 卖出${q}`:`${r.sym} 价格${r.cond=='le'?'≤':'≥'}$${f(r.price,2)} → ${r.side=='sell'?'卖出':'买入'}${q}`};
-function arPx(){const s=$('ar_s');if(!s)return;const h=HD[s.value];$('ar_c').textContent='$'+f(px(s.value),2);$('ar_h').textContent=h?h.qty+' 股':'无'}
-function arTy(){const t=$('ar_t').value;$('ar_p').placeholder=t=='tr'?'回落百分比，如 5 表示回落5%':'触发价格';$('ar_q').placeholder=(t=='bd'||t=='bu')?'买入数量（必填）':'卖出数量（留空=全部）'}
-function arAdd(){arLoad();const sym=$('ar_s').value,t=$('ar_t').value,v=+$('ar_p').value,q=Math.floor(+$('ar_q').value||0),p=px(sym);
-if(!(v>0))return msg('请输入触发价或百分比');if((t=='bd'||t=='bu')&&q<1)return msg('买入需填写数量');
-const r={id:Date.now(),sym,qty:q};
-if(t=='tr'){if(v>=100)return msg('回落百分比需小于100');Object.assign(r,{k:'tr',side:'sell',pct:v,peak:p})}
-else{const cond=(t=='sl'||t=='bd')?'le':'ge';if(cond=='le'&&v>=p)return msg('触发价需低于现价');if(cond=='ge'&&v<=p)return msg('触发价需高于现价');Object.assign(r,{k:'p',side:(t=='sl'||t=='tp')?'sell':'buy',cond,price:v})}
-AR.push(r);LS.s('ar_'+me.id,AR);sfx('ok');msg('自动单已添加');R()}
-function arQ(pct){arLoad();const sym=$('ar_s').value,h=HD[sym];if(!h||!h.qty)return msg('没有持仓');const p=px(sym);
-AR.push({id:Date.now(),sym,qty:0,k:'p',side:'sell',cond:pct<0?'le':'ge',price:Math.round(p*(1+pct/100)*100)/100});LS.s('ar_'+me.id,AR);sfx('ok');msg(pct<0?'止损单已添加':'止盈单已添加');R()}
-function arDel(id){AR=AR.filter(a=>a.id!=id);LS.s('ar_'+me.id,AR);R()}
-function crSet(id){arLoad();const sl=+$('csl'+id).value||0,tp=+$('ctp'+id).value||0;if(sl<0||sl>=100)return msg('止损亏损需在 0-99 之间');if(tp<0)return msg('止盈需大于0');
-if(!sl&&!tp)delete CR[id];else CR[id]={sl,tp};LS.s('cr_'+me.id,CR);sfx('ok');msg(sl||tp?'合约止损止盈已设置':'已取消');R()}
-V.t=()=>{arLoad();const op=CT.filter(c=>c.status=='open'),ty=[['sl','🛑 止损卖出（价格≤触发价）'],['tp','🎯 止盈卖出（价格≥触发价）'],['bd','📉 低价买入（价格≤触发价）'],['bu','📈 突破买入（价格≥触发价）'],['tr','🪢 移动止损（从最高点回落X%）']];
-return `<div class=c><b>🤖 自动买卖</b><p class=m>⚠️ 仅在本页面保持打开时才会执行（每3秒检查一次）。关闭网页或锁屏期间不会触发；新闻造成价格瞬间跳变时，可能以更差的价格成交。</p>
-<select id=ar_s onchange="arPx()">${ST.map(s=>`<option value="${s.symbol}" ${s.symbol==sel?'selected':''}>${s.symbol} ${s.name}</option>`).join('')}</select>
-<div class=m>现价 <b id=ar_c></b> · 持有 <span id=ar_h></span></div>
-<select id=ar_t onchange="arTy()">${ty.map(t=>`<option value="${t[0]}">${t[1]}</option>`).join('')}</select>
-<input id=ar_p type=number step=any placeholder="触发价格"><input id=ar_q type=number placeholder="卖出数量（留空=全部）">
-<button style="width:100%" onclick=arAdd()>添加自动单</button>
-<div class=m style="margin-top:6px">一键设置（对所选股票的全部持仓，相对现价）：</div>
-<div class=r><button class=bd onclick="arQ(-5)">止损−5%</button><button class=bd onclick="arQ(-10)">止损−10%</button><button class=bu onclick="arQ(10)">止盈+10%</button><button class=bu onclick="arQ(20)">止盈+20%</button></div>
-<p class=m>同一只股票的“全部卖出”类自动单，其中一个触发后，其余的会一并取消。</p></div>
-<div class="c"><b>生效中的自动单</b><table>${AR.map(r=>`<tr><td>${arLab(r)}<td><button class=off onclick="arDel(${r.id})" style="padding:4px 8px;margin:0">删除</button></tr>`).join('')||'<tr><td>暂无</tr>'}</table></div>
-<div class=c><b>⚡ 合约止损 / 止盈</b><p class=m>按「占保证金的盈亏%」触发。例：止损填50 = 亏掉保证金50%时自动平仓；止盈填100 = 赚到100%时平仓。高杠杆价格波动很小就会爆仓，止损请设得比爆仓线更近。</p>${op.map(c=>{const r=CR[c.id]||{};return `<div style="border-top:1px solid #8882;padding:6px 0"><b>${c.symbol}</b> <span class="${c.side=='long'?'u':'d'}">${c.side=='long'?'多':'空'}${c.lev}x</span> <span id="cg${c.id}"></span><div class=r><input id="csl${c.id}" type=number placeholder="止损亏%" value="${r.sl||''}"><input id="ctp${c.id}" type=number placeholder="止盈赚%" value="${r.tp||''}"><button onclick="crSet(${c.id})">设置</button></div></div>`}).join('')||'<p class=m>暂无持仓合约</p>'}</div>`};
-function tUpd(){arPx();CT.filter(c=>c.status=='open').forEach(c=>{const e=$('cg'+c.id);if(!e)return;const g=c.lev*(c.side=='long'?1:-1)*(px(c.symbol)/c.entry-1)*100;e.textContent=(g>=0?'+':'')+f(g,1)+'%';e.className=g>=0?'u':'d'})}
-async function auto(){if(!me||ARb||!ST.length)return 0;ARb=1;let ex=0;try{arLoad();
-const op=CT.filter(c=>c.status=='open');let d=0;
-for(const k of Object.keys(CR))if(!op.find(c=>c.id==k)){delete CR[k];d=1}
-if(d)LS.s('cr_'+me.id,CR);
-for(const c of op){const r=CR[c.id];if(!r)continue;const g=c.lev*(c.side=='long'?1:-1)*(px(c.symbol)/c.entry-1)*100;
-if((r.sl&&g<=-r.sl)||(r.tp&&g>=r.tp)){delete CR[c.id];LS.s('cr_'+me.id,CR);const x=await sb.rpc('close_contract',{p_id:c.id});
-if(x.error){sfx('err');msg(er(x.error))}else{ex=1;sfx('auto');msg(`⚡ 合约自动${g>=0?'止盈':'止损'}平仓 ${c.symbol} ${f(g,1)}%`)}}}
-let dirty=0;
-for(const r of AR.slice()){if(!AR.find(a=>a.id==r.id))continue;const p=px(r.sym);if(!p)continue;let hit;
-if(r.k=='tr'){if(p>r.peak){r.peak=p;dirty=1}hit=p<=r.peak*(1-r.pct/100)}else hit=r.cond=='le'?p<=r.price:p>=r.price;
-if(!hit)continue;
-const h=HD[r.sym];let q=r.qty;
-if(r.side=='sell'){const have=h?h.qty:0;if(!q||q>have)q=have;if(!r.qty)AR=AR.filter(a=>!(a.sym==r.sym&&a.side=='sell'&&!a.qty))}else{q=Math.min(q,Math.floor(me.cash/p));AR=AR.filter(a=>a.id!=r.id)}
-dirty=1;
-if(!(q>0)){sfx('err');msg('⚠️ 自动单未执行（'+r.sym+(r.side=='sell'?'无持仓':'资金不足')+'）');continue}
-const x=await sb.rpc('trade',{p_symbol:r.sym,p_side:r.side,p_qty:q});
-if(x.error){sfx('err');msg(er(x.error))}else{ex=1;if(r.side=='buy')me.cash-=q*p;sfx('auto');msg(`⚡ 自动${r.side=='sell'?'卖出':'买入'} ${r.sym} ${q}股 @${f(p,2)}`)}}
-if(dirty)LS.s('ar_'+me.id,AR)}finally{ARb=0}return ex}
-const ld0=ld;
-ld=async function(){await ld0();if(!me)return;
-const L=CT.filter(c=>c.status=='liquidated').map(c=>c.id);if(LQ===null)LQ=new Set(L);else L.forEach(i=>{if(!LQ.has(i)){LQ.add(i);sfx('boom');msg('💥 合约爆仓')}});
-if(await auto())await ld0();
-if(tab=='t')tUpd()};
-R=function(){if(!me){auth();return}const mw=WK.find(x=>x.username==me.username),bad=mw&&mw.rnk<=10&&!mw.claimed?'🔴':'',
-TB=[['v','VIP'],['m','行情'],['n','新闻'],['p','持仓'],['l','合约'],['a','资产'],['t','自动'],['b','排行'+bad],['h','历史'],['u','账号'],['s','商城'],['k','背包'+gdot()],['x','转账'],['o','设置']],o=document.querySelector('.sc'),st=o?o.scrollTop:0;
-$('app').innerHTML=`<div class=tabs>${TB.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('')}</div>`+V[tab]();
-const n=document.querySelector('.sc');if(n)n.scrollTop=st;if(tab=='m')draw();if(tab=='t'){arTy();tUpd()}};
-
-
-// ===== v1.11：资产升级（叠加 / 钻石收益 / 3D等距图）=====
-let SC=2.8,OX=58,OY=52;
-const I=(x,y,z)=>[OX+(x-y)*.866*SC,OY+(x+y)*.5*SC-z*SC].map(n=>n.toFixed(1)).join(','),
-sh=(c,k)=>'#'+c.slice(1).match(/../g).map(q=>Math.min(255,Math.round(parseInt(q,16)*k)).toString(16).padStart(2,'0')).join(''),
-Q=(c,...p)=>`<polygon points="${p.map(a=>I(...a)).join(' ')}" fill="${c}"/>`,
-B=(x,y,z,w,d,h,c)=>Q(sh(c,.75),[x,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x,y+d,z+h])+Q(sh(c,.5),[x+w,y,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y,z+h])+Q(sh(c,1.12),[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]),
-RF=(x,y,z,w,d,h,c)=>Q(sh(c,.85),[x,y+d,z],[x+w,y+d,z],[x+w/2,y+d/2,z+h])+Q(sh(c,.55),[x+w,y,z],[x+w,y+d,z],[x+w/2,y+d/2,z+h]),
-GW=(x,y,w,d,h,n,m,c)=>{let s='';for(let i=0;i<n;i++)for(let j=0;j<m;j++){const a=x+w*(i+.2)/n,b=x+w*(i+.8)/n,z0=h*(j+.25)/m,z1=h*(j+.75)/m;s+=Q(c,[a,y+d,z0],[b,y+d,z0],[b,y+d,z1],[a,y+d,z1])}for(let i=0;i<2;i++)for(let j=0;j<m;j++){const a=y+d*(i+.2)/2,b=y+d*(i+.8)/2,z0=h*(j+.25)/m,z1=h*(j+.75)/m;s+=Q(sh(c,.8),[x+w,a,z0],[x+w,b,z0],[x+w,b,z1],[x+w,a,z1])}return s},
-wh=(x,y,z,r)=>{const p=I(x,y,z).split(',');return `<g transform="translate(${p[0]} ${p[1]}) matrix(${.866*SC} ${.5*SC} 0 ${-SC} 0 0)"><circle r="${r}" fill="#1a1a1a"/><circle r="${r*.5}" fill="#c8c8c8"/></g>`},
-car=(x,y,L,W,c,t)=>{const hh=t==1?2.2:1.6,ch=t==1?2.2:1.4,z=.7,x0=x+L*.2,x1=x+L*(t==1?.78:.7),y0=y+W*.1,y1=y+W*.9,z0=z+hh,z1=z0+ch,ia=t==1?.9:2.4,xa=x0+ia,xb=x1-ia*1.3,ya=y0+.7,yb=y1-.7;
-let s=B(x,y,z,L,W,hh,c)+(t==3?Q('#111',[x+.5,y+W*.42,z0+.02],[x+L-.5,y+W*.42,z0+.02],[x+L-.5,y+W*.58,z0+.02],[x+.5,y+W*.58,z0+.02]):'');
-s+=Q('#9fd0f0',[x0,y1,z0],[x1,y1,z0],[xb,yb,z1],[xa,yb,z1])+Q('#5f9ec8',[x1,y0,z0],[x1,y1,z0],[xb,yb,z1],[xb,ya,z1])+Q(sh(c,1.15),[xa,ya,z1],[xb,ya,z1],[xb,yb,z1],[xa,yb,z1]);
-s+=wh(x+L*.22,y+W,z,t==1?1.2:1.05)+wh(x+L*.8,y+W,z,t==1?1.2:1.05);
-s+=Q('#fff3a0',[x+L,y+.5,z+.5],[x+L,y+1.7,z+.5],[x+L,y+1.7,z+1.1],[x+L,y+.5,z+1.1])+Q('#fff3a0',[x+L,y+W-1.7,z+.5],[x+L,y+W-.5,z+.5],[x+L,y+W-.5,z+1.1],[x+L,y+W-1.7,z+1.1]);
-if(t==3)s+=B(x+.2,y+1,z0,.4,.4,1,'#111')+B(x+.2,y+W-1.4,z0,.4,.4,1,'#111')+B(x,y+.5,z0+1,1.1,W-1,.3,'#111');return s},
-cup=(x,y,z)=>{const p=I(x,y,z).split(',');return `<g transform="translate(${p[0]} ${p[1]})"><path d="M-7-16H7L5 0H-5Z" fill="#fff"/><path d="M-6.3-10H6.3L5.4-1H-5.4Z" fill="#c68b59"/><ellipse cy="-16" rx="7" ry="2" fill="#eee"/><rect x="2" y="-27" width="2" height="12" fill="#e91e63"/><circle cx="-2" cy="-4" r="1.3" fill="#3b2314"/><circle cx="1" cy="-6" r="1.3" fill="#3b2314"/></g>`},
-bur=(x,y,z)=>{const p=I(x,y,z).split(',');return `<g transform="translate(${p[0]} ${p[1]})"><ellipse cy="-2" rx="9" ry="3" fill="#d9993d"/><ellipse cy="-5" rx="9.5" ry="3" fill="#5d3a1a"/><ellipse cy="-8" rx="10" ry="3" fill="#6abf40"/><path d="M-9-9A9 9 0 0 1 9-9Z" fill="#e8a64a"/></g>`};
-function art(c){const k=c.art||(c.kind=='house'?'h1':c.kind=='shop'?'s1':'c1');SC=2.8;OX=58;OY=52;let s=B(-2,-2,-1.4,19,17,1.4,'#7fae6a');const G='#7fb7e6',aw=(a,b)=>{let t='';for(let i=0;i<5;i++)t+=Q(i%2?'#fff':a,[2+i*2,10,5.2],[4+i*2,10,5.2],[4+i*2,11.8,4],[2+i*2,11.8,4]);return t};
-if(k=='h1')s+=B(2,2,0,10,8,7,'#f1e3c8')+GW(2,2,10,8,7,2,1,G)+Q('#6b3e1e',[5.5,10,0],[7.5,10,0],[7.5,10,3.5],[5.5,10,3.5])+RF(1,1,7,12,10,5,'#c0392b');
-else if(k=='h2')s+=Q('#3ec6ff',[11,-1,.05],[16,-1,.05],[16,2,.05],[11,2,.05])+B(0,2,0,14,9,6,'#f5f5f5')+GW(0,2,14,9,6,3,1,'#5aa9e6')+B(-.5,1.5,6,15,10,.6,'#333')+B(1,3,6.6,8,6,3.5,'#e8e8e8')+B(.5,2.5,10.1,9,7,.5,'#333');
-else if(k=='h3')s+=B(-1,3,0,6,6,6,'#efe0bd')+B(12,3,0,5,6,6,'#efe0bd')+B(4,2,0,9,8,9,'#f3e6c9')+GW(4,2,9,8,9,3,2,G)+[0,1,2,3].map(i=>B(4.6+i*2.3,10,0,.8,.8,9,'#fff')).join('')+RF(3,1,9,11,10,5,'#2c3e50')+RF(-2,2,6,8,8,3,'#34495e')+RF(11,2,6,7,8,3,'#34495e');
-else if(k=='s1')s+=B(2,2,0,10,8,7,'#ffc0d9')+Q('#cfeeff',[3,10,.8],[11,10,.8],[11,10,3.2],[3,10,3.2])+aw('#ff6fa5')+cup(7,6,7);
-else if(k=='s2')s+=B(2,2,0,10,8,7,'#ffb300')+Q('#cfeeff',[3,10,.8],[11,10,.8],[11,10,3.2],[3,10,3.2])+aw('#e53935')+bur(7,6,7);
-else if(k=='s3')s+=B(0,2,0,14,10,10,'#8fa3b8')+GW(0,2,14,10,7,5,2,'#bfe6ff')+Q('#e74c3c',[0,12,7.2],[14,12,7.2],[14,12,9.5],[0,12,9.5])+Q('#222',[5,12,0],[9,12,0],[9,12,3],[5,12,3])+B(1,3,10,12,8,4,'#7a8fa5');
-else if(k[0]=='d'){const t=+k[1],ac=['#3498db','#9aa5b1','#f1c40f'][t-1];s+=B(0,2,0,14,8,5,'#eceff1')+Q('#9ad7ff',[1,10,.5],[13,10,.5],[13,10,4],[1,10,4])+B(-.5,1.5,5,15,9.5,.7,ac);for(let i=0;i<t;i++)s+=car(1+i*4.6,11,4.2,2.4,['#e74c3c','#2ecc71','#f39c12'][i],i==0?1:2)}
-else s+=car(2,4,12,6,k=='c1'?'#3b82f6':k=='c2'?'#e53935':'#a3e635',+k[1]);
-return `<svg viewBox="0 0 120 104" width="100%">${s}</svg>`}
-const yl=c=>c.kind=='car'?'折旧 · 💎'+(c.dia_rate||0)+'/天':'日收益 '+f(c.rate*2400,0)+'%';
-async function sg(id){const us=MYA.filter(u=>u.item_id==id).sort((a,b)=>a.id-b.id);if(!us.length)return;await sb.rpc('claim_income_v2');await rp('sell_asset',{p_id:us[0].id},'已出售')}
-V.a=()=>{const cf=id=>CAT.find(c=>c.id==id)||{},now=Date.now(),G={};let pc=0,pd=0;
-MYA.forEach(u=>{const c=cf(u.item_id);(G[u.item_id]=G[u.item_id]||[]).push(u);pc+=u.bought_price*(c.rate||0)*Math.min(72,(now-new Date(u.last_claim))/36e5);pd+=(c.dia_rate||0)/24*Math.min(72,(now-new Date(u.dia_claim||u.last_claim))/36e5)});
-const row=(c,n,rt,btn)=>`<div class=r style="border-top:1px solid #8882;padding:6px 0"><div style="width:76px;flex:none">${art(c)}</div><div style="flex:1"><b>${c.name}</b>${n?' ×'+n:''}<br><span class=m>${rt}</span></div>${btn}</div>`;
-return `<div class=c><b>🏙️ 投资资产</b><p class=m>房产、商铺每天按买入价产生金币收益；汽车折旧，但每天产出钻石。收益最多累积72小时，持有期间一直产生，卖出后停止。同类可重复购买，数量叠加。</p>待领取 <b>$${f(pc)}</b> · 💎${f(pd,1)}<br><button onclick=clm()>领取收益</button></div><div class=c><b>我的资产</b>${Object.entries(G).map(([id,us])=>{const c=cf(+id);return row(c,us.length,`总值 $${f(us.reduce((s,u)=>s+val(u,c),0))} · ${yl(c)}`,`<button onclick="sg(${id})" style="flex:none;padding:4px 8px;margin:0">出售1个</button>`)}).join('')||'<p class=m>暂无</p>'}</div><div class="c sc"><b>购买</b>${CAT.filter(c=>c.active!==false).map(c=>row(c,(G[c.id]||[]).length,`$${f(c.price)} · ${yl(c)}`,`<button onclick="ba(${c.id})" style="flex:none;padding:4px 10px;margin:0">买</button>`)).join('')}</div>`};
-
-
-// ===== v1.11：信息家园（角色 + 资产展示）=====
-document.body.insertAdjacentHTML('beforeend','<div id=hm style="position:fixed;inset:0;z-index:8;background:var(--bg);overflow:auto;display:none;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 30px"></div>');
-let CH={g:'m',sk:'#f2c9a5',hs:0,hc:'#3b2314',ts:0,tc:'#3b82f6',bc:'#334155'};
-function chr(d){const s=d.sk,t=d.tc,b=d.bc,hc=d.hc,L=d.ts==0?12:24;
-let o=`<svg viewBox="0 0 60 100" width="100%"><defs><radialGradient id="hl" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient></defs><ellipse cx="30" cy="95" rx="18" ry="4" fill="#0005"/>`;
-if(d.hs==1)o+=`<rect x="13" y="18" width="34" height="36" rx="12" fill="${hc}"/>`;if(d.hs==3)o+=`<circle cx="30" cy="8" r="7" fill="${hc}"/>`;
-o+=`<rect x="20" y="66" width="8" height="24" rx="3" fill="${b}"/><rect x="32" y="66" width="8" height="24" rx="3" fill="${sh(b,.72)}"/><ellipse cx="24" cy="91" rx="6.5" ry="3" fill="#222"/><ellipse cx="36" cy="91" rx="6.5" ry="3" fill="#222"/>`;
-o+=`<rect x="9" y="42" width="8" height="27" rx="4" fill="${s}"/><rect x="43" y="42" width="8" height="27" rx="4" fill="${sh(s,.82)}"/>`;
-o+=`<rect x="17" y="40" width="26" height="30" rx="8" fill="${t}"/><rect x="31" y="40" width="12" height="30" rx="6" fill="#0003"/>`;
-if(d.ts==2)o+=`<path d="M16 60L44 60L50 84L10 84Z" fill="${t}"/><path d="M30 60L44 60L50 84L30 84Z" fill="#0003"/>`;
-if(d.ts==1)o+=`<rect x="29.3" y="42" width="1.6" height="28" fill="${sh(t,.55)}"/><path d="M24 40L30 47L36 40Z" fill="${sh(t,1.25)}"/>`;
-o+=`<rect x="9" y="42" width="8" height="${L}" rx="4" fill="${t}"/><rect x="43" y="42" width="8" height="${L}" rx="4" fill="${sh(t,.72)}"/>`;
-o+=`<circle cx="30" cy="26" r="15" fill="${s}"/><circle cx="30" cy="26" r="15" fill="url(#hl)"/><circle cx="25" cy="27" r="1.8" fill="#222"/><circle cx="35" cy="27" r="1.8" fill="#222"/><circle cx="21.5" cy="31" r="2" fill="#f66" opacity=".35"/><circle cx="38.5" cy="31" r="2" fill="#f66" opacity=".35"/><path d="M26 33Q30 36 34 33" stroke="#a33" fill="none" stroke-width="1.2"/>`;
-o+=d.hs==2?`<path d="M15 26L16 10L22 17L27 6L32 16L38 6L41 17L45 10L45 26Q40 17 30 17Q20 17 15 26Z" fill="${hc}"/>`:`<path d="M15 27Q15 8 30 8Q45 8 45 27Q40 17 30 17Q20 17 15 27Z" fill="${hc}"/>`;
-return o+'</svg>'}
-const SW=(k,a)=>a.map(c=>`<button onclick="CH.${k}='${c}';cr()" style="background:${c};width:30px;height:30px;padding:0;margin:3px;border:3px solid ${CH[k]==c?'#fff':'transparent'}"></button>`).join(''),
-OP=(k,a)=>`<div class=r>${a.map((n,i)=>`<button class="${CH[k]==i?'on':'off'}" onclick="CH.${k}=${i};cr()">${n}</button>`).join('')}</div>`;
-function cr(){$('hm').innerHTML=`<div class=c><b>创建你的角色</b><div style="width:130px;margin:6px auto">${chr(CH)}</div>
-<div class=m>性别</div><div class=r><button class="${CH.g=='m'?'on':'off'}" onclick="CH.g='m';CH.hs=0;cr()">男</button><button class="${CH.g=='f'?'on':'off'}" onclick="CH.g='f';CH.hs=1;CH.ts=2;cr()">女</button></div>
-<div class=m>发型</div>${OP('hs',['短发','长发','刺猬头','丸子头'])}<div class=m>发色</div>${SW('hc',['#3b2314','#111111','#c9a227','#b5522b','#8e44ad','#2b6cb0'])}
-<div class=m>肤色</div>${SW('sk',['#fde0c8','#f2c9a5','#d9a273','#8d5a3b'])}
-<div class=m>衣服款式</div>${OP('ts',['T恤','外套','连衣裙'])}<div class=m>衣服颜色</div>${SW('tc',['#3b82f6','#ef4444','#22c55e','#f59e0b','#ec4899','#8b5cf6','#f1f5f9','#111827'])}
-<div class=m>裤子颜色</div>${SW('bc',['#334155','#111827','#1e3a8a','#78350f','#e5e7eb','#9d174d'])}
-<button style="width:100%" onclick="svc()">保存角色，进入家园</button></div>`}
-async function svc(){const r=await sb.rpc('save_character',{p_data:CH});if(r.error)return msg(r.error.message);home(me.username)}
-function hx(){$('hm').style.display='none'}
-async function home(n){const m=$('hm');m.style.display='block';m.innerHTML='<div class=c>加载中…</div>';const r=await sb.rpc('get_home',{p_username:n});
-if(r.error||!r.data){m.innerHTML=`<div class=c>${r.error?'读取失败：'+r.error.message+'（请先在 Supabase 运行 homes_v108.sql）':'找不到该玩家'}</div><button class=off onclick=hx()>关闭</button>`;return}
-const d=r.data,mine=n==me.username;if(!d.char&&mine){cr();return}
-const A2=d.assets||[],cnt=A2.reduce((s,a)=>s+a.n,0);
-m.innerHTML=`<div class=r style="margin-bottom:6px"><b class=big style="flex:1">🏡 ${n} 的家园</b><button class=off style="flex:none" onclick=hx()>✕ 关闭</button></div>
-<div class=c style="display:flex;gap:12px;align-items:center;background:linear-gradient(#7ec8ff,#bfe6ff 60%,#8fc26b 60%)"><div style="width:110px;flex:none">${d.char?chr(d.char):'<p class=m>未创建角色</p>'}</div><div style="color:#123"><b class=big>${n}</b><br>资产 ${cnt} 件${mine?'<br><button onclick="CH=Object.assign(CH,'+JSON.stringify(d.char||{}).replace(/"/g,'&quot;')+');cr()" style="padding:5px 10px">修改角色</button>':''}</div></div>
-<div class=g>${A2.map(a=>{const c=CAT.find(x=>x.id==a.item_id);return c?`<div class=c style="padding:6px"><div>${art(c)}</div><b>${c.name}</b>${a.n>1?' ×'+a.n:''}</div>`:''}).join('')||'<div class=c>还没有资产</div>'}</div>`}
-
-
-// ===== v1.11：背包 + 礼物（转账需对方领取）=====
-document.body.insertAdjacentHTML('beforeend','<div id=gp style="position:fixed;inset:0;z-index:8;background:#000a;display:none;align-items:center;justify-content:center;padding:16px"></div>');
-let GF=[],GN=new Set(),GQ=[];
-const gdot=()=>me&&GF.some(g=>g.to_id==me.id&&!g.claimed)?'🔴':'';
-function shGift(){const p=$('gp');if(p.style.display=='flex')return;const g=GQ.shift();if(!g)return;sfx('claim');
-p.style.display='flex';p.innerHTML=`<div class=sheet style="border-radius:16px;max-width:380px;border-top:6px solid var(--ac);text-align:center"><div style="font-size:44px">🎁</div><h3>收到一份礼物</h3><p>来自 <b>${g.from_name||'神秘玩家'}</b></p><p class=big>💰 $${f(g.amount)}</p><p class=m>请到背包领取，领取后金币才会到账。</p><div class=r><button onclick="gpGo()">前往背包</button><button class=off onclick="gpX()">稍后</button></div></div>`}
-function gpX(){$('gp').style.display='none';shGift()}
-function gpGo(){$('gp').style.display='none';GQ=[];go('k')}
-async function lg(){const r=await sb.from('gifts').select('*').order('id',{ascending:false}).limit(60);if(r.error||!r.data)return;GF=r.data;
-let nw=0;GF.filter(g=>g.to_id==me.id&&!g.claimed&&!GN.has(g.id)).reverse().forEach(g=>{GN.add(g.id);GQ.push(g);nw=1});
-shGift();if(nw&&document.activeElement.tagName!='INPUT')R()}
-const ld1=ld;ld=async function(){await ld1();if(me)await lg()};
-async function cg(id){await rp('claim_gift',{p_id:id},'已领取')}
-async function cga(){for(const g of GF.filter(g=>g.to_id==me.id&&!g.claimed)){const r=await sb.rpc('claim_gift',{p_id:g.id});if(r.error)return msg(er(r.error))}sfx('claim');msg('已全部领取');await ld();R()}
-V.k=()=>{const inc=GF.filter(g=>g.to_id==me.id),pen=inc.filter(g=>!g.claimed),out=GF.filter(g=>g.from_id==me.id);
-return `<div class=c><b>🎒 背包</b><p class=m>别的玩家转给你的金币会先放在这里，领取后才会到账。</p><b>待领取（${pen.length}）</b>${pen.map(g=>`<div class=r style="border-top:1px solid #8882;padding:6px 0"><div style="flex:1">🎁 <b>${g.from_name||'神秘玩家'}</b> 送你<br><span class=big>$${f(g.amount)}</span> <span class=m>${tm(g.created_at)}</span></div><button class=bu style="flex:none;margin:0" onclick="cg(${g.id})">领取</button></div>`).join('')||'<p class=m>暂无待领取礼物</p>'}${pen.length>1?'<button style="width:100%" onclick=cga()>全部领取</button>':''}</div>
-<div class="c sc"><b>记录</b><table>${inc.filter(g=>g.claimed).map(g=>`<tr><td>${tm(g.created_at)}<td>收到 ${g.from_name||''}<td class=u>+${f(g.amount)}</tr>`).concat(out.map(g=>`<tr><td>${tm(g.created_at)}<td>寄出 ${g.claimed?'(已领取)':'(待对方领取)'}<td class=d>-${f(g.amount)}</tr>`)).join('')||'<tr><td>暂无记录</tr>'}</table></div>`};
-
-
-// ===== v1.11：碎片掉落 + 合成 =====
-let FR={},PT={};
-const FK=[['car','汽车','🚗'],['house','房子','🏠'],['shop','商铺','🏪']],
-pr=(v,f)=>Math.min(.95,.30+Math.min(v,10)*.04+Math.min(f,5)*.05);
-async function lf(){const [a,b]=await Promise.all([sb.from('fragments').select('*'),sb.from('frag_pity').select('*')]);if(a.error)return;FR={};(a.data||[]).forEach(x=>FR[x.kind+x.no]=x.n);PT={};(b.data||[]).forEach(x=>PT[x.kind]=x.fails);
-if(tab=='k'&&document.activeElement.tagName!='INPUT')R()}
-const ld2=ld;ld=async function(){await ld2();if(me)await lf()};
-const sy=k=>rp('synth_fragments',{p_kind:k},'合成完成');
-const k0=V.k;
-V.k=()=>k0()+`<div class=c><b>🧩 碎片合成</b><p class=m>购买汽车、房子、商铺时有机会掉落对应碎片（1-3号各一张）。集齐3张可合成，成功获得VIP物品（普通/稀有/传说），到VIP页使用可增加VIP经验。失败会损失随机1张碎片。</p></div>`+FK.map(([k,n,ic])=>{const v=me.vip||0,fl=PT[k]||0,p=pr(v,fl),miss=[1,2,3].filter(i=>!(FR[k+i]>0));
-return `<div class=c><b>${ic} ${n}碎片</b><div class=r style="margin:6px 0">${[1,2,3].map(i=>{const c=FR[k+i]||0;return `<div class=c style="margin:0;padding:8px;text-align:center;${c?'':'opacity:.45'}">🧩<br><b>${i}号</b><br>${c?'✅ ×'+c:'❌ 没有'}</div>`}).join('')}</div>
-<p class=m>成功率 = 基础30% + VIP${v}×4% + 保底${Math.min(fl,5)}×5% = <b>${f(p*100,0)}%</b>（上限95%）<br>连续失败每次保底+5%（最多+25%），成功后清零</p>
-<button class="${miss.length?'off':'bu'}" style="width:100%" ${miss.length?'disabled':''} onclick="sy('${k}')">${miss.length?'缺少 '+miss.join('、')+' 号碎片':'🧩 合成'}</button></div>`}).join('');
-
-
-// ===== v1.11：VIP 系统 =====
-const NEED=[100,500,1000,3000,6000,10000,30000,60000,100000,200000],XPV=[100,500,2000],TN=['普通','稀有','传说'],
-VP=[['#9ca3af','#4b5563'],['#4ade80','#15803d'],['#60a5fa','#1d4ed8'],['#c084fc','#6b21a8'],['#f472b6','#9d174d'],['#fb923c','#9a3412'],['#f87171','#991b1b'],['#fde047','#a16207'],['#f1f5f9','#0369a1'],['#67e8f9','#6d28d9'],['#fde047','#be185d']],
-vlv=()=>me?Math.max(0,Math.min(10,+me.vip||0)):0,vn=l=>l<10?'VIP'+l:'SVIP1';
-function vipb(l,w){const [a,b]=VP[l],g='vg'+l,t=vn(l);
-let o=`<svg viewBox="0 0 100 100" width="${w}" height="${w}"><defs><radialGradient id="${g}" cx=".35" cy=".3" r=".95"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient><linearGradient id="rb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f87171"/><stop offset=".25" stop-color="#fde047"/><stop offset=".5" stop-color="#4ade80"/><stop offset=".75" stop-color="#60a5fa"/><stop offset="1" stop-color="#c084fc"/><animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="4s" repeatCount="indefinite"/></linearGradient></defs>`;
-if(l>=5){const wg=`<path d="M20 48Q0 34 3 12Q20 20 28 34Z" fill="#fff" stroke="${b}" stroke-width="2"/><path d="M22 56Q4 52 4 34Q20 36 28 46Z" fill="${a}" stroke="${b}" stroke-width="2"/>`;o+=wg+`<g transform="translate(100 0) scale(-1 1)">${wg}</g>`}
-o+=`<circle cx="50" cy="52" r="36" fill="url(#${g})" stroke="${l>=8?'url(#rb)':l>=5?'#fde047':sh(b,1.3)}" stroke-width="${l>=8?9:7}"/><circle cx="50" cy="52" r="28" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/><ellipse cx="38" cy="34" rx="16" ry="8" fill="#fff" opacity=".35" transform="rotate(-25 38 34)"/>`;
-o+=`<text x="50" y="${l<10?59:57}" text-anchor="middle" font-size="${l<10?22:17}" font-weight="900" font-family="system-ui,sans-serif" fill="#fff" stroke="${b}" stroke-width="3.5" paint-order="stroke">${t}</text>`;
-if(l>=7)o+=`<path d="M33 26L36 8L45 19L50 4L55 19L64 8L67 26Z" fill="#fde047" stroke="#b45309" stroke-width="2" stroke-linejoin="round"/><circle cx="50" cy="12" r="2.5" fill="#ef4444"/>`;
-if(l>=9)o+=`<path d="M50 84L59 92L50 100L41 92Z" fill="#67e8f9" stroke="#0e7490" stroke-width="2"/>`;
-if(l>=8)o+=[[14,20],[88,30],[10,70],[90,74]].map((p,i)=>`<path d="M${p[0]} ${p[1]-5}L${p[0]+1.6} ${p[1]-1.6}L${p[0]+5} ${p[1]}L${p[0]+1.6} ${p[1]+1.6}L${p[0]} ${p[1]+5}L${p[0]-1.6} ${p[1]+1.6}L${p[0]-5} ${p[1]}L${p[0]-1.6} ${p[1]-1.6}Z" fill="#fff"><animate attributeName="opacity" values="1;.1;1" dur="${1.2+i*.3}s" repeatCount="indefinite"/></path>`).join('');
-return o+'</svg>'}
-let VI={};
-async function lvi(){const r=await sb.from('vip_items').select('*');if(r.error)return;VI={};(r.data||[]).forEach(x=>VI[x.kind+x.tier]=x.n);if(tab=='v'&&document.activeElement.tagName!='INPUT')R()}
-const ld3=ld;ld=async function(){await ld3();if(me)await lvi()};
-const vup=()=>rp('vip_upgrade',{},'升级成功'),vui=(k,t,n)=>rp('use_vip_item',{p_kind:k,p_tier:t,p_n:n},'已使用');
-V.v=()=>{const l=vlv(),mx=l>=10,need=mx?0:NEED[l],ex=+me.vip_exp||0,pc=mx?100:Math.min(100,ex/need*100),dia=l==9?999:0,can=!mx&&ex>=need&&me.diamonds>=dia;
-const its=FK.flatMap(([k,n,ic])=>[1,2,3].map(t=>[k,n,ic,t,VI[k+t]||0])).filter(x=>x[4]>0);
-return `<div class=c style="text-align:center">${vipb(l,130)}<div class=big>${vn(l)}</div>${mx?'<p class=m>已达最高等级 🎉</p>':`<div style="background:#8883;border-radius:8px;height:14px;overflow:hidden"><div style="width:${pc}%;height:100%;background:var(--ac)"></div></div><p class=m>VIP经验 ${f(ex)} / ${f(need)}${dia?' · 另需 💎'+dia+'（你有 '+me.diamonds+'）':''}</p><button class="${can?'bu':'off'}" style="width:100%" ${can?'':'disabled'} onclick=vup()>升级到 ${vn(l+1)}${dia?'（消耗💎999）':''}</button>`}</div>
-<div class=c><b>🎖️ VIP物品</b><p class=m>在背包里用碎片合成获得。使用后增加VIP经验：普通+${XPV[0]}，稀有+${XPV[1]}，传说+${XPV[2]}。升级会扣除对应经验，多余的保留。</p>${its.map(([k,n,ic,t,c])=>`<div class=r style="border-top:1px solid #8882;padding:4px 0"><div style="flex:1">${ic} ${n}·${TN[t-1]} ×${c}<br><span class=m>+${XPV[t-1]}经验/个</span></div><button style="flex:none;margin:0" onclick="vui('${k}',${t},1)">使用1</button><button class=off style="flex:none;margin:0" onclick="vui('${k}',${t},${c})">全部</button></div>`).join('')||'<p class=m>暂无物品，去背包用碎片合成吧</p>'}</div>
-<div class=c><b>等级一览</b><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px">${[...Array(11).keys()].map(i=>`<div style="text-align:center;${i>l?'opacity:.6':''}">${vipb(i,64)}<div class=m>${i?f(NEED[i-1])+'经验'+(i==10?'<br>+💎999':''):'初始'}</div></div>`).join('')}</div></div>`};
-
-(async()=>{ap();const s=(await sb.auth.getSession()).data.session;if(s)start();else auth()})();
-setInterval(ld,3000);
-</script></body></html>
-<script src="v112.js"></script>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <title>股市大亨 v1.15</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --tx: #e2e8f0; --ac: #38bdf8;
+      --up: #ef4444; --dn: #22c55e;           /* 红涨绿跌 */
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--tx); font: 14px system-ui, sans-serif; }
+    #deco { position: fixed; inset: 0; z-index: 0; overflow: hidden; opacity: .1; font-size: 30px; line-height: 50px; letter-spacing: 16px; pointer-events: none; word-break: break-all; }
+    #fx { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; --H: 100vh; }
+    .fl { animation: fl 3s infinite; }
+    @keyframes fl { 0%, 90% { opacity: .1; } 93% { opacity: .35; } 96% { opacity: .03; } }
+    @keyframes fzD { 0% { transform: translate(0, -30px) rotate(0); } 100% { transform: translate(18px, calc(var(--H, 320px) + 30px)) rotate(300deg); } }
+    @keyframes fzU { 0% { transform: translate(0, calc(var(--H, 320px) + 20px)); } 100% { transform: translate(16px, -40px) rotate(40deg); } }
+    @keyframes fzF { 0%, 100% { transform: translate(0, calc(var(--H, 320px) * .6)); } 25% { transform: translate(26px, calc(var(--H, 320px) * .5)); } 50% { transform: translate(8px, calc(var(--H, 320px) * .3)); } 75% { transform: translate(-20px, calc(var(--H, 320px) * .5)); } }
+    #hd, #app { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: 6px 8px; }
+    .c { background: var(--card); border-radius: 12px; padding: 12px; margin: 8px 0; }
+    canvas { width: 100%; height: 260px; display: block; touch-action: pan-y; }
+    input, select { width: 100%; padding: 9px; margin: 4px 0; border-radius: 8px; border: 1px solid #8884; background: #0002; color: var(--tx); }
+    select { background: var(--card); }
+    button { padding: 9px 12px; border: 0; border-radius: 8px; background: var(--ac); color: #fff; font-weight: 600; margin: 4px 4px 4px 0; }
+    button:disabled { opacity: .4; }
+    .r { display: flex; gap: 6px; align-items: center; }
+    .r input, .r button { flex: 1; }
+    .tabs { display: flex; gap: 4px; overflow-x: auto; padding: 4px 2px; }
+    .tabs button { background: var(--card); color: var(--tx); flex: 1; white-space: nowrap; margin: 0; }
+    .tabs .on, button.on { background: var(--ac); color: #fff; }
+    .tabs button.hi { font-size: 15px; font-weight: 800; padding: 11px 14px; border: 2px solid var(--ac); box-shadow: 0 2px 8px #0003; }
+    .tabs button.lo { opacity: .85; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { padding: 6px 4px; text-align: left; }
+    tr.on { background: #8883; }
+    tr { border-bottom: 1px solid #8882; }
+    .sc { max-height: 340px; overflow: auto; }
+    .u { color: var(--up); } .d { color: var(--dn); }
+    .big { font-size: 22px; font-weight: 700; }
+    .m { opacity: .7; font-size: 12px; }
+    .bu { background: var(--up); } .bd { background: var(--dn); } .off { background: #8886; }
+    .g { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .g .c { margin: 0; text-align: center; }
+    .chip { flex: none; margin: 0 6px 6px 0; padding: 7px 12px; }
+    .row { display: flex; gap: 8px; align-items: center; border-top: 1px solid #8882; padding: 8px 0; }
+    .row > div:first-child { flex: 1; min-width: 0; }
+    .sm { padding: 4px 8px; margin: 0; }
+    .wide { width: 100%; }
+    .badge { font-size: 11px; padding: 1px 7px; border-radius: 9px; background: var(--ac); color: #fff; white-space: nowrap; }
+    /* 浮层：交易面板 / 弹窗 / 通用底部面板 */
+    .layer { position: fixed; inset: 0; display: none; }
+    #tm { z-index: 5; background: #0008; align-items: flex-end; justify-content: center; }
+    #md { z-index: 7; background: #000a; align-items: flex-end; justify-content: center; }
+    #pp { z-index: 9; background: #000a; align-items: center; justify-content: center; padding: 16px; }
+    #hm { z-index: 8; background: var(--bg); overflow: auto; padding: calc(10px + env(safe-area-inset-top, 0px)) 10px 30px; }
+    .sheet { background: var(--card); width: 100%; max-width: 520px; border-radius: 16px 16px 0 0; padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px)); }
+    #pp .sheet { border-radius: 16px; max-width: 420px; }
+    #toast { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: #000c; color: #fff; padding: 10px 16px; border-radius: 20px; z-index: 10; display: none; max-width: 90vw; text-align: center; }
+    #mb { position: fixed; left: 10px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 42px; height: 42px; padding: 0; margin: 0; border-radius: 50%; font-size: 20px; background: #000a; z-index: 4; }
+    /* 3D 碎片：把资产图案横向切成 3 片「碎玻璃」，带倾斜、投影和扫光 */
+    .shards { display: flex; gap: 6px; margin: 8px 0; perspective: 700px; justify-content: center; }
+    .shard { flex: 0 1 74px; position: relative; text-align: center; }
+    .shard .pc { --ry: -16deg; position: relative; aspect-ratio: 29 / 80; transform: rotateY(var(--ry)) rotateX(6deg); filter: drop-shadow(3px 6px 5px #0009); }
+    .shard:nth-child(2) .pc { --ry: 0deg; }
+    .shard:nth-child(3) .pc { --ry: 16deg; }
+    .shard .pi { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(150deg, #ffffff30, #00000030), var(--card); clip-path: var(--cp); }
+    .shard:nth-child(1) .pi { --cp: polygon(0 0, 100% 3%, 93% 28%, 100% 52%, 92% 78%, 100% 100%, 0 100%); }
+    .shard:nth-child(2) .pi { --cp: polygon(7% 3%, 93% 0, 100% 26%, 94% 50%, 100% 76%, 91% 100%, 5% 97%, 0 72%, 6% 46%, 0 22%); }
+    .shard:nth-child(3) .pi { --cp: polygon(0 0, 100% 0, 100% 100%, 9% 97%, 0 74%, 7% 50%, 0 26%); }
+    .shard .pi svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .shard .pi::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, #ffffff77 50%, transparent 65%); transform: translateX(-130%); }
+    .shard .tag { position: absolute; left: 3px; top: 3px; z-index: 2; font-size: 11px; font-weight: 800; padding: 0 6px; border-radius: 8px; background: #000b; color: #fff; }
+    .shard .cnt { margin-top: 5px; font-size: 12px; }
+    .shard.have .pc { animation: shf 4s ease-in-out infinite; }   /* 只有拥有的碎片才有浮动动画，页面不卡 */
+    .shard:nth-child(2).have .pc { animation-delay: -1.3s; }
+    .shard:nth-child(3).have .pc { animation-delay: -2.6s; }
+    .shard.pend .pc { filter: drop-shadow(0 0 6px #fde047) drop-shadow(3px 6px 5px #0009); }
+    .shard.pend .pi::after { animation: shs 3.2s ease-in-out infinite; }
+    .shard.no .pc { filter: grayscale(1) brightness(.55) drop-shadow(2px 4px 3px #0007); opacity: .55; }
+    @keyframes shf { 0%, 100% { transform: rotateY(var(--ry)) rotateX(6deg) translateY(0); } 50% { transform: rotateY(calc(var(--ry) * -.6)) rotateX(2deg) translateY(-3px); } }
+    @keyframes shs { 0%, 55% { transform: translateX(-130%); } 85%, 100% { transform: translateX(130%); } }
+    @media (prefers-reduced-motion: reduce) { .shard .pc, .shard .pi::after { animation: none !important; } }
+    .bar { background: #8883; border-radius: 8px; height: 14px; overflow: hidden; }
+    .bar > i { display: block; height: 100%; background: var(--ac); }
+    .tickfx { display: inline-block; animation: pop .35s ease-out; }
+    @keyframes pop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  </style>
+</head>
+<body>
+  <div id="deco"></div>
+  <div id="fx"></div>
+  <div id="hd"></div>
+  <div id="app"></div>
+  <div id="tm" class="layer"></div>
+  <div id="md" class="layer"></div>
+  <div id="hm" class="layer"></div>
+  <div id="pp" class="layer"></div>
+  <div id="toast"></div>
+  <button id="mb" onclick="tgM()"></button>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script>
+    /* ============================================================================
+     * 股市大亨 v1.15
+     * 结构：1 配置与工具  2 皮肤  3 状态  4 提示/弹窗  5 账号  6 数据加载（分级刷新）
+     *       7 行情与K线  8 交易面板  9 页面  10 资产与碎片  11 背包/VIP  12 公司
+     *       13 交易所  14 家园  15 自动买卖  16 音效与音乐  17 启动
+     * 数据库：先运行 stock-game-v115.sql（全部累积升级的最后一个）
+     * ==========================================================================*/
+    
+    /* ---------- 1. 配置与工具 ---------- */
+    // ====== 只需要改这两行（Supabase → Project Settings → API）======
+    const SUPABASE_URL = 'https://thxhaeswnabjntyflbev.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_UoaJ3LAEdbiKZcsGKNwwTQ_-IGKVLei';
+    // ================================================================
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    
+    // 股票表只开放这些字段（走势字段 drift / fair 已对玩家隐藏）
+    const STOCK_COLS = 'symbol,name,price,base,total_shares,orig_name,day_open,day_open_date';
+    
+    const $ = (id) => document.getElementById(id);
+    const f = (n, d = 0) => (+n).toLocaleString('zh', { maximumFractionDigits: d, minimumFractionDigits: d });
+    const tm = (t) => new Date(t).toLocaleString('zh', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+    const esc = (s) =>
+      String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const em = (n) => 'u' + [...n].map((c) => c.codePointAt(0).toString(16).padStart(4, '0')).join('') + '@stockgame.app';
+    const rw = (r) => (r < 1 ? 0 : r <= 3 ? [100, 60, 30][r - 1] : r <= 10 ? 10 : 0);
+    const er = (e) => {
+      const m = e.message || '';
+      return /duplicate/i.test(m) ? '本周奖励已领取' : /check|violat/i.test(m) ? '资金或钻石不足' : m;
+    };
+    const fmt = (m) => (m < 60 ? m + '分钟' : (m / 60).toFixed(1).replace('.0', '') + '小时');
+    const mmss = (s) => {
+      s = Math.max(0, Math.ceil(s));
+      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    };
+    const LS = {
+      g(k, d) {
+        try {
+          const v = localStorage.getItem(k);
+          return v == null ? d : JSON.parse(v);
+        } catch (e) {
+          return d;
+        }
+      },
+      s(k, v) {
+        try {
+          localStorage.setItem(k, JSON.stringify(v));
+        } catch (e) {
+          /* 无痕模式等：忽略 */
+        }
+      },
+    };
+    
+    /* ---------- 2. 界面皮肤（价格单位：钻石，服务器端价格需一致）---------- */
+    const SK = {
+      d: { n: '默认夜盘', p: 0, v: ['#0f172a', '#1e293b', '#e2e8f0', '#38bdf8', '#ef4444', '#22c55e'], e: '📈💹💰' },
+      cny: { n: '春节红火', p: 100, v: ['#7f1d1d', '#991b1b', '#fef3c7', '#d97706', '#fde047', '#4ade80'], e: '🧧🏮🎆' },
+      xm: { n: '圣诞雪夜', p: 100, v: ['#0c2d1f', '#14532d', '#f0fdf4', '#dc2626', '#f87171', '#86efac'], e: '🎄❄️🎁' },
+      tea: { n: '奶茶时光', p: 150, v: ['#fdf2e9', '#f5dcc3', '#5b3a29', '#c2764a', '#e11d48', '#16a34a'], e: '🧋🍮🫧' },
+      bg: { n: '汉堡派对', p: 150, v: ['#fff7d6', '#ffe08a', '#4a2c0a', '#e4572e', '#dc2626', '#15803d'], e: '🍔🍟🥤' },
+      hw: { n: '万圣南瓜', p: 200, v: ['#1a0b2e', '#2e1a47', '#ffedd5', '#ea580c', '#fb923c', '#a3e635'], e: '🎃🦇🕸️' },
+      bl: { n: '血月恐怖', p: 300, v: ['#0a0000', '#240606', '#fca5a5', '#b91c1c', '#ff3b3b', '#8a8a8a'], e: '🩸💀🕷️', f: 1 },
+      gh: { n: '幽灵墓园', p: 300, v: ['#0b1210', '#16221e', '#c7f9e0', '#059669', '#fca5a5', '#6ee7b7'], e: '👻🪦🕯️', f: 1 },
+    };
+    const UFX = { d: 'u', cny: 'u', xm: 'd', tea: 'u', bg: 'd', hw: 'f', bl: 'd', gh: 'f' }; // 漂浮方向：上飘 / 下落 / 飘动
+    const ANIM = { u: 'fzU', d: 'fzD', f: 'fzF' };
+    
+    /* ---------- 3. 全局状态 ---------- */
+    let me = null; // 我的资料
+    let ST = [],
+      HD = {},
+      CT = [],
+      CD = []; // 股票 / 持仓 / 合约 / K线
+    let WK = [],
+      GL = [],
+      RW = [],
+      TX = [],
+      HI = []; // 周榜 / 总榜 / 奖励 / 转账 / 交易记录
+    let CAT = [],
+      MYA = []; // 资产目录 / 我的资产
+    let NW = [],
+      lastNews = null; // 新闻
+    let GF = []; // 礼物
+    let FR = {},
+      PT = {},
+      VI = {}; // 碎片 / 保底 / VIP物品
+    let CI = {},
+      HLD = []; // 公司信息 / 前五大股东
+    let EXO = [],
+      EXM = [],
+      EXR = []; // 交易所
+    let HC = { skin: 'h0', owned: [], house: null, shop: null, car: null },
+      HV = null; // 家园
+    let sel = 'S01',
+      tab = 'm',
+      bd = 'g',
+      tmode = 1,
+      tq = 0,
+      tf = 0,
+      lv = 10,
+      cm = 0,
+      csym = 'S01',
+      hldFor = '';
+    let exT = 'b',
+      exF = 'all',
+      exBusy = false,
+      exB = null,
+      exSel = { item: 'frag', fam: 'car1', fno: 1, cur: 'gold', qty: '', price: '' };
+    let slB = null; // 出售面板状态
+    
+    const TFS = [
+      ['1分', 1, 60],
+      ['5分', 5, 72],
+      ['15分', 15, 96],
+      ['1时', 60, 72],
+      ['7天', 60, 168],
+    ];
+    const ico = { house: '🏠', shop: '🏪', car: '🚗' };
+    const px = (s) => {
+      const x = ST.find((a) => a.symbol == s);
+      return x ? +x.price : 0;
+    };
+    const stk = (s) => ST.find((a) => a.symbol == s) || { name: s || '', price: 0, base: 1, day_open: 1 };
+    
+    /** Robinhood 式涨跌：相对「当天开始时的价格」（昨日收盘），每个新的一天重新计算 */
+    const ref = (s) => +s.day_open || +s.base || +s.price || 1;
+    const chg = (s) => {
+      const r = ref(s),
+        a = +s.price - r;
+      return { abs: a, pct: (a / r) * 100, cls: a >= 0 ? 'u' : 'd', sign: a >= 0 ? '+' : '' };
+    };
+    
+    const val = (u, c) =>
+      c.kind == 'car' ? c.price * Math.max(0.4, 1 - (0.005 * (Date.now() - new Date(u.bought_at))) / 864e5) : +c.price || 0;
+    const catOf = (id) => CAT.find((c) => c.id == id) || {};
+    const A = () =>
+      me.cash +
+      Object.values(HD).reduce((s, h) => s + h.qty * px(h.symbol), 0) +
+      CT.filter((c) => c.status == 'open').reduce(
+        (s, c) => s + Math.max(0, c.margin * (1 + c.lev * (c.side == 'long' ? 1 : -1) * (px(c.symbol) / c.entry - 1))),
+        0,
+      ) +
+      MYA.reduce((s, u) => s + val(u, catOf(u.item_id)), 0);
+    const dot = (n) => {
+      const w = WK.find((x) => x.username == n);
+      return w && w.rnk <= 10 ? (w.claimed ? '🟢' : '🔴') : '';
+    };
+    const gdot = () => (me && GF.some((g) => g.to_id == me.id && !g.claimed) ? '🔴' : '');
+    const typing = () => {
+      const a = document.activeElement;
+      return !!(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName));
+    };
+    
+    /* ---------- 4. 提示 / 弹窗 / 浮层 ---------- */
+    function msg(t) {
+      const e = $('toast');
+      e.textContent = t;
+      e.style.display = 'block';
+      clearTimeout(msg.t);
+      msg.t = setTimeout(() => (e.style.display = 'none'), 2200);
+    }
+    
+    // 弹窗队列：新闻、礼物、碎片掉落、恢复码，一次显示一个
+    const POPQ = [];
+    function pop(html, sound) {
+      POPQ.push({ html, sound });
+      popNext();
+    }
+    function popNext() {
+      const p = $('pp');
+      if (p.style.display == 'flex') return;
+      const x = POPQ.shift();
+      if (!x) return;
+      p.style.display = 'flex';
+      p.innerHTML = x.html;
+      if (x.sound) sfx(x.sound);
+    }
+    function popX() {
+      $('pp').style.display = 'none';
+      popNext();
+    }
+    function modal(html) {
+      const m = $('md');
+      m.style.display = 'flex';
+      m.innerHTML = html;
+    }
+    function modalX() {
+      $('md').style.display = 'none';
+      exB = null;
+      slB = null;
+    }
+    
+    /* 主题与漂浮装饰 */
+    function fxh(sk, N, fs) {
+      if (!sk.em || !sk.em.length) return '';
+      let s = '';
+      for (let i = 0; i < N; i++) {
+        const e = sk.em[i % sk.em.length],
+          l = (i * 37 + 11) % 92,
+          t = 7 + ((i * 5) % 8),
+          dl = -((i * 71) % 90) / 10,
+          sz = (fs || 16) + ((i * 13) % 12);
+        s += `<span style="position:absolute;left:${l}%;top:0;font-size:${sz}px;opacity:.85;animation:${ANIM[sk.mo] || 'fzU'} ${t}s linear infinite;animation-delay:${dl}s">${e}</span>`;
+      }
+      return s;
+    }
+    function ap() {
+      const key = me ? me.skin : 'd';
+      if (ap.k == key) return;
+      ap.k = key;
+      const k = SK[key] || SK.d,
+        names = ['--bg', '--card', '--tx', '--ac', '--up', '--dn'],
+        r = document.documentElement.style;
+      names.forEach((x, i) => r.setProperty(x, k.v[i]));
+      $('deco').textContent = k.e.repeat(80);
+      $('deco').className = k.f ? 'fl' : '';
+      $('fx').innerHTML = fxh({ em: Array.from(k.e).filter((x) => x !== '\uFE0F' && x.trim()), mo: UFX[key] || 'u' }, 16, 22);
+    }
+    
+    function head() {
+      const h = !me
+        ? ''
+        : `<div class=c style="margin:0"><div onclick="go('v')" style="float:left;margin:0 10px 0 0">${vipb(vlv(), 56)}</div><b>${esc(me.username)}</b> <button onclick=out() class=sm style="float:right;padding:4px 10px">退出</button><br>💵 $${f(me.cash)} · 💎 ${f(me.diamonds)}<br>总资产 <b>$${f(A())}</b> <button onclick="home(me.username)" class=sm style="padding:4px 10px;margin-left:6px">信息家园</button></div>`;
+      if (head.last !== h) {
+        head.last = h;
+        $('hd').innerHTML = h;
+      }
+    }
+    
+    /* ---------- 5. 账号 ---------- */
+    function auth() {
+      $('hd').innerHTML = '';
+      head.last = '';
+      $('app').innerHTML =
+        `<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.15</h2><input id=un placeholder="用户名（2-12位中英文数字）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><button class="off wide" style="margin:6px 0 0" onclick=fp()>忘记密码？</button><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20。注册后会给你一个恢复码，请务必保存。</p></div>`;
+    }
+    function fp() {
+      $('app').innerHTML =
+        `<div class=c style="max-width:360px;margin:60px auto"><h2>🔑 找回密码</h2><input id=un placeholder="用户名"><input id=rc placeholder="恢复码（如 A1B2-C3D4-E5F6）"><input id=np type=password placeholder="新密码（至少6位）"><button class=wide onclick=rs()>重置密码</button><button class="off wide" style="margin:6px 0 0" onclick=auth()>返回登录</button><p class=m>恢复码在注册时给过你，或登录后在「账号」页生成。连续输错5次会锁定15分钟。</p></div>`;
+    }
+    async function rs() {
+      const r = await sb.rpc('reset_password', { p_username: $('un').value.trim(), p_code: $('rc').value.trim(), p_new: $('np').value });
+      if (r.error) return msg(r.error.message);
+      msg(r.data);
+      if (/成功/.test(r.data)) auth();
+    }
+    async function au(reg) {
+      const n = $('un').value.trim(),
+        p = $('pw').value;
+      if (!/^[\w\u4e00-\u9fa5]{2,12}$/.test(n) || p.length < 6) return msg('用户名2-12位，密码至少6位');
+      const r = reg
+        ? await sb.auth.signUp({ email: em(n), password: p, options: { data: { username: n } } })
+        : await sb.auth.signInWithPassword({ email: em(n), password: p });
+      if (r.error) return msg(/registered/i.test(r.error.message) ? '用户名已存在' : r.error.message);
+      if (!r.data.session) return msg('请先在 Supabase 关闭 Confirm email');
+      await start();
+      if (reg) mrc();
+    }
+    async function start() {
+      let r = await sb.from('profiles').select('*').single();
+      if (r.error || !r.data) {
+        await sb.rpc('ensure_profile');
+        r = await sb.from('profiles').select('*').single();
+      }
+      if (r.error || !r.data) {
+        await sb.auth.signOut();
+        me = null;
+        auth();
+        return msg('账号资料建立失败：' + (r.error ? r.error.message : '无数据') + '（请把这句话截图发给开发者）');
+      }
+      me = r.data;
+      await sb.rpc('ensure_week');
+      tab = 'm';
+      resetSession();
+      await ld(true);
+      fragTick();
+      R(true);
+    }
+    function resetSession() {
+      lastNews = null;
+      NW = [];
+      GF = [];
+      GN.clear();
+      LQ = null;
+      POPQ.length = 0;
+      ARu = null;
+      CD = [];
+      Object.keys(LD.at).forEach((k) => delete LD.at[k]);
+    }
+    async function out() {
+      await sb.auth.signOut();
+      me = null;
+      closeT();
+      modalX();
+      hx();
+      ap();
+      head();
+      auth();
+    }
+    function showCode(c) {
+      pop(
+        `<div class=sheet><h3>🔑 你的恢复码</h3><p class=big style="user-select:all;letter-spacing:2px">${esc(c)}</p><p class=m>忘记密码时需要它来重置密码。只显示这一次，请截图或抄下来！重新生成会让旧恢复码作废。</p><div class=r><button onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(c)}');msg('已复制')">复制</button><button class=off onclick=popX()>我已保存</button></div></div>`,
+      );
+    }
+    async function mrc() {
+      const r = await sb.rpc('make_recovery_code');
+      if (r.error) return msg(r.error.message);
+      showCode(r.data);
+    }
+    async function dacc() {
+      const p = $('dp').value;
+      if (!p) return msg('请输入密码');
+      if (!confirm('确定永久删除账号？所有资产和记录都会消失，无法恢复！')) return;
+      const r = await sb.rpc('delete_account', { p_password: p });
+      if (r.error) return msg(r.error.message);
+      if (r.data != 'ok') return msg(r.data);
+      await sb.auth.signOut();
+      me = null;
+      closeT();
+      hx();
+      ap();
+      head();
+      auth();
+      msg('账号已删除');
+    }
+    
+    /* ---------- 6. 数据加载：分级刷新 ----------
+     * 快（3秒）：股价 / 新闻增量 /（行情页）K线                        —— 2~3 个小查询并行
+     * 中（6秒）：我的资料 / 持仓 / 合约 / 礼物；交易所页的挂单
+     * 慢（20秒）：周榜 / 我的资产 / 碎片 / VIP物品；资产目录 5 分钟一次；当前页需要的专属数据
+     * 页面不可见时完全暂停；切回来立刻整体刷新一次。HTML 没变就不重绘。
+     * -----------------------------------------------------------------------*/
+    const LD = { busy: false, at: {} };
+    function due(key, ms, force) {
+      const t = Date.now();
+      if (!force && LD.at[key] && t - LD.at[key] < ms) return false;
+      LD.at[key] = t;
+      return true;
+    }
+    const ok = (r) => r && !r.error && r.data;
+    
+    async function ld(scope) {
+      const full = scope === true;
+      if (!me || LD.busy) {
+        if (scope) LD.again = scope;
+        return;
+      }
+      LD.busy = true;
+      try {
+        await loadFast();
+        const jobs = [];
+        if (due('mid', 6000, full || scope === 'mid')) jobs.push(loadMid());
+        if (due('slow', 20000, full)) jobs.push(loadSlow(full));
+        await Promise.all(jobs);
+        await liveHooks();
+        paint(full);
+      } catch (e) {
+        console.error('ld', e);
+      } finally {
+        LD.busy = false;
+        if (LD.again) {
+          const a = LD.again;
+          LD.again = false;
+          setTimeout(() => ld(a), 50);
+        }
+      }
+    }
+    
+    async function loadFast() {
+      const T = TFS[tf];
+      const wantCandles = tab == 'm' && due('candle:' + sel + ':' + tf, tf < 2 ? 3000 : 12000, !CD.length);
+      const [b, n, k] = await Promise.all([
+        sb.from('stocks').select(STOCK_COLS).order('symbol'),
+        lastNews === null
+          ? sb.from('news').select('*').order('id', { ascending: false }).limit(30)
+          : sb.from('news').select('*').gt('id', lastNews).order('id', { ascending: false }),
+        wantCandles ? sb.rpc('get_candles', { p_symbol: sel, p_bucket: T[1], p_n: T[2] }) : Promise.resolve(null),
+      ]);
+      if (ok(b)) ST = b.data;
+      if (k && k.data)
+        CD = k.data
+          .slice()
+          .reverse()
+          .map((r) => [+r.o, +r.h, +r.l, +r.c, r.ts]);
+      if (n && n.data) {
+        if (lastNews === null) {
+          NW = n.data;
+          lastNews = NW.length ? NW[0].id : 0;
+        } else if (n.data.length) {
+          lastNews = n.data[0].id;
+          NW = n.data.concat(NW).slice(0, 30);
+          n.data
+            .slice()
+            .reverse()
+            .forEach((x) => pop(newsPopHtml(x), 'news'));
+        }
+      }
+    }
+    
+    async function loadMid() {
+      const jobs = [
+        sb
+          .from('profiles')
+          .select('*')
+          .single()
+          .then((r) => {
+            if (ok(r)) me = r.data;
+          }),
+        sb
+          .from('holdings')
+          .select('*')
+          .then((r) => {
+            if (r.data) {
+              HD = {};
+              r.data.forEach((h) => (HD[h.symbol] = h));
+            }
+          }),
+        sb
+          .from('contracts')
+          .select('*')
+          .order('id', { ascending: false })
+          .limit(30)
+          .then((r) => {
+            if (r.data) CT = r.data;
+          }),
+        lg(),
+      ];
+      if (tab == 'e') jobs.push(lex());
+      await Promise.all(jobs);
+    }
+    
+    async function loadSlow(full) {
+      const jobs = [
+        sb
+          .from('leaderboard_weekly')
+          .select('*')
+          .order('rnk')
+          .limit(50)
+          .then((r) => {
+            if (r.data) WK = r.data;
+          }),
+        sb
+          .from('user_assets')
+          .select('*')
+          .order('id')
+          .then((r) => {
+            if (r.data) MYA = r.data;
+          }),
+        lf(),
+        lvi(),
+      ];
+      if (!CAT.length || due('cat', 300000, full)) {
+        jobs.push(
+          sb
+            .from('assets_catalog')
+            .select('*')
+            .order('id')
+            .then((r) => {
+              if (r.data) CAT = r.data;
+            }),
+        );
+      }
+      jobs.push(ft());
+      await Promise.all(jobs);
+    }
+    
+    /** 当前页面专属的数据（切页时立即取，之后跟随慢速刷新） */
+    async function ft() {
+      if (tab == 'h') {
+        const r = await sb.from('trades').select('*').order('created_at', { ascending: false }).limit(60);
+        HI = r.data || [];
+      }
+      if (tab == 'b') {
+        const [g, c] = await Promise.all([
+          sb.from('leaderboard_global').select('*').order('rnk').limit(50),
+          sb.from('reward_claims').select('*').order('created_at', { ascending: false }),
+        ]);
+        GL = g.data || [];
+        RW = c.data || [];
+      }
+      if (tab == 'x') {
+        const r = await sb.from('transfers').select('*').order('created_at', { ascending: false }).limit(50);
+        TX = r.data || [];
+      }
+      if (tab == 'n') {
+        const r = await sb.from('news').select('*').order('id', { ascending: false }).limit(30);
+        if (r.data) NW = r.data;
+      }
+      if (tab == 'c') {
+        const [r] = await Promise.all([sb.from('company_info').select('*'), lh()]);
+        if (r.data) {
+          CI = {};
+          r.data.forEach((x) => (CI[x.symbol] = x));
+        }
+      }
+      if (tab == 'e') await lex();
+      if (tab == 's' || tab == 'v') await lhc();
+    }
+    
+    async function lf() {
+      const [a, b] = await Promise.all([sb.from('fragments').select('*'), sb.from('frag_pity').select('*')]);
+      if (a.error) return;
+      FR = {};
+      (a.data || []).forEach((x) => (FR[x.kind + x.no] = x.n));
+      PT = {};
+      (b.data || []).forEach((x) => (PT[x.kind] = x.fails));
+    }
+    async function lvi() {
+      const r = await sb.from('vip_items').select('*');
+      if (r.error) return;
+      VI = {};
+      (r.data || []).forEach((x) => (VI[x.kind + x.tier] = x.n));
+    }
+    async function lhc() {
+      if (!me) return;
+      const r = await sb.rpc('get_home_cfg', { p_username: me.username });
+      if (r.data) HC = Object.assign({ skin: 'h0', owned: [], house: null, shop: null, car: null }, r.data);
+    }
+    async function lh() {
+      const r = await sb.rpc('get_holders', { p_symbol: csym });
+      HLD = Array.isArray(r.data) ? r.data : [];
+    }
+    
+    /** 每轮加载后的钩子：爆仓提示、自动买卖 */
+    async function liveHooks() {
+      const L = CT.filter((c) => c.status == 'liquidated').map((c) => c.id);
+      if (LQ === null) LQ = new Set(L);
+      else
+        L.forEach((i) => {
+          if (!LQ.has(i)) {
+            LQ.add(i);
+            sfx('boom');
+            msg('💥 合约爆仓');
+          }
+        });
+      if (await auto()) await loadFast();
+      if (tab == 't') tUpd();
+    }
+    
+    /** 刷新界面：只在内容变化、且用户没在输入时重绘 */
+    const LIVE = new Set(['m', 'p', 'l', 'a', 'n', 'b', 'k', 'v', 'c', 'e', 'h', 'x']);
+    function dirtyInputs() {
+      return [...document.querySelectorAll('#app input,#app textarea')].some(
+        (e) => e.type != 'range' && e.type != 'file' && e.value && e.value !== e.defaultValue,
+      );
+    }
+    function paint(force) {
+      ap();
+      head();
+      TM(0);
+      if (!me) return;
+      if (force) return R(true);
+      if (!LIVE.has(tab) || typing() || dirtyInputs()) return;
+      R();
+    }
+    
+    async function go(t) {
+      tab = t;
+      R(true); // 先立即显示（用现有数据），再补取该页专属数据
+      await ft();
+      if (t == 'a') fragTick();
+      R(true);
+    }
+    async function pick(s) {
+      sel = s;
+      CD = [];
+      delete LD.at['candle:' + s + ':' + tf];
+      await ld();
+      openT();
+    }
+    function stf(i) {
+      tf = i;
+      CD = [];
+      ld();
+    }
+    
+    // 页面可见时才刷新
+    setInterval(() => {
+      if (!document.hidden && me) ld();
+    }, 3000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        genStop();
+        AU.pause();
+      } else {
+        if (musOn && MG) musUpdate();
+        if (me) {
+          ld(true);
+          fragTick();
+        }
+      }
+    });
+    
+    /* ---------- 7. 行情与K线 ---------- */
+    function draw() {
+      const cv = $('cv');
+      if (!cv || !CD.length) return;
+      const w = (cv.width = cv.clientWidth * 2),
+        h = (cv.height = 520),
+        x = cv.getContext('2d'),
+        k = CD,
+        n = Math.max(k.length, 30),
+        bw = w / n;
+      let mx = Math.max(...k.map((a) => a[1])),
+        mn = Math.min(...k.map((a) => a[2]));
+      const pd = (mx - mn) * 0.1 || 1;
+      mx += pd;
+      mn -= pd;
+      const Y = (v) => h - ((v - mn) / (mx - mn)) * h;
+      x.strokeStyle = 'rgba(128,128,128,.25)';
+      x.fillStyle = css('--tx');
+      x.font = '20px sans-serif';
+      for (let g = 0; g < 5; g++) {
+        const y = (h * g) / 4;
+        x.beginPath();
+        x.moveTo(0, y);
+        x.lineTo(w, y);
+        x.stroke();
+        x.fillText((mx - ((mx - mn) * g) / 4).toFixed(2), 4, Math.min(h - 4, y + 18));
+      }
+      const up = css('--up'),
+        dn = css('--dn');
+      k.forEach((a, i) => {
+        x.fillStyle = x.strokeStyle = a[3] >= a[0] ? up : dn;
+        const cx = i * bw + bw / 2;
+        x.beginPath();
+        x.moveTo(cx, Y(a[1]));
+        x.lineTo(cx, Y(a[2]));
+        x.stroke();
+        const y1 = Y(Math.max(a[0], a[3])),
+          y2 = Y(Math.min(a[0], a[3]));
+        x.fillRect(cx - bw * 0.35, y1, bw * 0.7, Math.max(2, y2 - y1));
+      });
+      const lp = k[k.length - 1][3],
+        ly = Y(lp);
+      x.setLineDash([8, 6]);
+      x.strokeStyle = css('--ac');
+      x.beginPath();
+      x.moveTo(0, ly);
+      x.lineTo(w, ly);
+      x.stroke();
+      x.setLineDash([]);
+      x.fillStyle = css('--ac');
+      x.fillText(lp.toFixed(2), w - 90, Math.max(20, ly - 6));
+      cv.onpointerdown = cv.onpointermove = (e) => {
+        const r = cv.getBoundingClientRect(),
+          i = Math.min(k.length - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * n))),
+          a = k[i],
+          o = $('ohlc');
+        if (o && a) o.innerHTML = `${tm(a[4])} 开 ${f(a[0], 2)} 高 ${f(a[1], 2)} 低 ${f(a[2], 2)} 收 ${f(a[3], 2)}`;
+      };
+    }
+    
+    /* ---------- 8. 交易面板 ---------- */
+    const mxq = () => (tmode ? Math.floor(me.cash / (px(sel) || 1)) : (HD[sel] || { qty: 0 }).qty);
+    function openT() {
+      tmode = 1;
+      tq = 0;
+      $('tm').style.display = 'flex';
+      TM(1);
+    }
+    function closeT() {
+      $('tm').style.display = 'none';
+    }
+    function tmd(m) {
+      tmode = m;
+      tq = 0;
+      TM(0);
+    }
+    function tstep(d) {
+      tq = Math.max(0, Math.min(mxq(), tq + d));
+      TM(0);
+    }
+    function tin() {
+      tq = Math.max(0, Math.min(mxq(), Math.floor(+$('tqi').value || 0)));
+      TM(0);
+    }
+    function tsd() {
+      tq = Math.floor((mxq() * $('tsl').value) / 100);
+      TM(0);
+    }
+    function tpc(p) {
+      tq = Math.floor((mxq() * p) / 100);
+      TM(0);
+    }
+    function tgo() {
+      trd(tmode, tq);
+    }
+    function TM(full) {
+      const m = $('tm');
+      if (!me || m.style.display != 'flex') return;
+      const p = px(sel),
+        S = stk(sel);
+      if (full)
+        m.innerHTML = `<div class=sheet><div class=r><b>${sel} ${esc(S.name)}</b><span id=tp class=big style="flex:none"></span><button onclick=closeT() style="flex:none;background:#8886">✕</button></div><div class=r><button id=tb onclick=tmd(1)>买入</button><button id=ts onclick=tmd(0)>卖出</button></div><div class=r><button onclick=tstep(-100)>−100</button><input id=tqi type=number min=0 placeholder="数量" oninput=tin()><button onclick=tstep(100)>+100</button></div><input id=tsl type=range min=0 max=100 step=1 value=0 oninput=tsd() style="padding:0"><div class=r><button onclick=tpc(25)>1/4</button><button onclick=tpc(50)>1/2</button><button onclick=tpc(75)>3/4</button><button onclick=tpc(100)>全部</button></div><p id=tinfo class=m></p><button id=tgo class=wide onclick=tgo()></button></div>`;
+      tq = Math.min(tq, mxq());
+      if (document.activeElement.id != 'tqi') $('tqi').value = tq || '';
+      $('tp').textContent = '$' + f(p, 2);
+      $('tsl').value = mxq() ? (tq / mxq()) * 100 : 0;
+      let info = `${tmode ? '可买' : '可卖'} ${f(mxq())} 股 · 金额 $${f(tq * p, 2)}`;
+      if (tq > 0 && S.total_shares)
+        info += ` · 预计推动股价 ${tmode ? '+' : '−'}${f(Math.min(0.08, (2 * tq) / (S.total_shares * 0.7)) * 100, 2)}%`;
+      $('tinfo').textContent = info;
+      $('tb').className = tmode ? 'bu' : 'off';
+      $('ts').className = tmode ? 'off' : 'bd';
+      $('tgo').className = 'wide ' + (tmode ? 'bu' : 'bd');
+      $('tgo').textContent = '确认' + (tmode ? '买入' : '卖出');
+    }
+    
+    /* ---------- 通用操作：全部走服务器函数 ---------- */
+    const SFX_MAP = {
+      exchange_diamonds: 'ex',
+      claim_weekly_reward: 'claim',
+      claim_income: 'claim',
+      claim_income_v2: 'claim',
+      claim_gift: 'claim',
+      send_gift: 'sell',
+      open_contract: 'buy',
+      close_contract: 'sell',
+      buy_asset: 'buy',
+      buy_asset_v2: 'buy',
+      sell_asset: 'sell',
+      sell_assets: 'sell',
+      synth_fragments: 'claim',
+      claim_fragments: 'claim',
+      vip_upgrade: 'claim',
+      use_vip_item: 'ok',
+      claim_vip_daily: 'claim',
+      rename_company: 'ok',
+      owner_news: 'news',
+      buyback: 'buy',
+      issue_shares: 'sell',
+      sell_company: 'claim',
+      buy_home_skin: 'buy',
+      set_home: 'ok',
+      ex_list: 'sell',
+      ex_buy: 'buy',
+      ex_cancel: 'ok',
+    };
+    async function rp(fn, args, okText) {
+      const r = await sb.rpc(fn, args);
+      if (r.error) {
+        sfx('err');
+        msg(er(r.error));
+        return false;
+      }
+      sfx(SFX_MAP[fn] || 'ok');
+      msg(typeof r.data == 'string' ? r.data : typeof r.data == 'number' ? okText + ' 💎' + r.data : okText);
+      await ld(true);
+      R(true);
+      return true;
+    }
+    async function trd(s, q) {
+      q = Math.floor(q);
+      if (!(q > 0)) {
+        sfx('err');
+        return msg('请输入有效数量');
+      }
+      const r = await sb.rpc('trade', { p_symbol: sel, p_side: s ? 'buy' : 'sell', p_qty: q });
+      if (r.error) {
+        sfx('err');
+        return msg(er(r.error));
+      }
+      sfx(s ? 'buy' : 'sell');
+      msg((s ? '买入' : '卖出') + ' ' + q + ' 股成功');
+      tq = 0;
+      await ld('mid');
+    }
+    async function clr() {
+      for (const h of Object.values(HD)) await sb.rpc('trade', { p_symbol: h.symbol, p_side: 'sell', p_qty: h.qty });
+      sfx('sell');
+      msg('已全部清仓');
+      await ld('mid');
+      R(true);
+    }
+    const claim = () => rp('claim_weekly_reward', {}, '领取成功'),
+      exch = () => rp('exchange_diamonds', { n: Math.floor(+$('ex').value) }, '兑换成功'),
+      buy = (k) => rp('buy_skin', { k }, '已购买并使用'),
+      eq = (k) => rp('equip_skin', { k }, '已切换'),
+      send = () => rp('send_gift', { p_to: $('to').value.trim(), p_amount: Math.floor(+$('am').value) }, '已寄出，对方需在背包领取'),
+      oc = (side) => rp('open_contract', { p_symbol: sel, p_side: side, p_lev: lv, p_margin: cm }, '开仓成功'),
+      cc = (id) => rp('close_contract', { p_id: id }, '已平仓'),
+      ba = (id) => rp('buy_asset_v2', { p_item: id }, '购买成功').then((o) => o && fragTick()),
+      clm = () => rp('claim_income_v2', {}, '收益已到账'),
+      vup = () => rp('vip_upgrade', {}, '升级成功'),
+      vui = (k, t, n) => rp('use_vip_item', { p_kind: k, p_tier: t, p_n: n }, '已使用'),
+      vday = () => rp('claim_vip_daily', {}, '领取成功'),
+      sy = (k) => rp('synth_fragments', { p_kind: k }, '合成完成');
+    
+    /* ---------- 9. 页面 ---------- */
+    const V = {};
+    
+    V.m = () => {
+      const S = stk(sel),
+        hd = HD[sel],
+        c = chg(S),
+        rg = CD.length ? ((CD[CD.length - 1][3] - CD[0][0]) / CD[0][0]) * 100 : 0;
+      return `<div class=c><b>${sel} ${esc(S.name)}</b> <span class="${c.cls} big">$${f(S.price, 2)}</span>
+    <div class="${c.cls}"><b>今日 ${c.sign}${f(c.abs, 2)}（${c.sign}${f(c.pct, 2)}%）</b> <span class=m>较昨日收盘 $${f(ref(S), 2)}</span></div>
+    <div class=r style="margin:6px 0">${TFS.map((t, i) => `<button class="${i == tf ? 'on' : 'off'}" style="padding:6px 2px;margin:0" onclick="stf(${i})">${t[0]}</button>`).join('')}</div>
+    <div id=ohlc class=m style="min-height:18px">点击K线查看价格 · 虚线为最新价 · 当前周期 <span class="${rg >= 0 ? 'u' : 'd'}">${rg >= 0 ? '+' : ''}${f(rg, 2)}%</span></div>
+    <canvas id=cv></canvas>
+    <button class=wide onclick="openT()">交易 ${esc(S.name)}</button>
+    <button class="bu wide" onclick="go('l')">⚡ 合约 做多/做空（最高100倍）</button>
+    <p class=m>${hd ? `持有 ${f(hd.qty)} 股 · 成本 $${f(hd.avg_cost, 2)}` : '未持有'} · 列表涨跌 = 今日涨跌（相对昨日收盘，美东时间每天 0 点重新计算）</p></div>
+    <div class="c sc"><table>${ST.map((s) => {
+        const g = chg(s);
+        return `<tr class="${s.symbol == sel ? 'on' : ''}" onclick="pick('${s.symbol}')"><td>${s.symbol}<td>${esc(s.name)}<td class=${g.cls}>${f(s.price, 2)}<td class=${g.cls}>${g.sign}${f(g.pct, 2)}%</tr>`;
+      }).join('')}</table></div>`;
+    };
+    
+    V.p = () => {
+      const k = Object.values(HD),
+        mv = k.reduce((s, h) => s + h.qty * px(h.symbol), 0),
+        a = me.cash + mv,
+        day = k.reduce((s, h) => s + h.qty * (px(h.symbol) - ref(stk(h.symbol))), 0);
+      return `<div class=c>总资产 <b>$${f(a)}</b><br>现金 $${f(me.cash)} · 持仓市值 $${f(mv)}<br>总盈亏 <span class="${a >= 1e6 ? 'u' : 'd'}">${f(a - 1e6)}（${f((a - 1e6) / 1e4, 2)}%）</span><br>今日持仓盈亏 <span class="${day >= 0 ? 'u' : 'd'}">${day >= 0 ? '+' : ''}${f(day)}</span></div>
+    <div class="c sc"><table><tr><th>股票<th>数量<th>成本<th>现价<th>今日<th>盈亏</tr>${
+        k
+          .map((h) => {
+            const p = px(h.symbol),
+              g = (p - h.avg_cost) * h.qty,
+              c = chg(stk(h.symbol));
+            return `<tr onclick="pick('${h.symbol}')"><td>${h.symbol}<td>${f(h.qty)}<td>${f(h.avg_cost, 2)}<td>${f(p, 2)}<td class=${c.cls}>${c.sign}${f(c.pct, 2)}%<td class="${g >= 0 ? 'u' : 'd'}">${f(g)}</tr>`;
+          })
+          .join('') || '<tr><td>暂无持仓</tr>'
+      }</table></div><button class=bd onclick=clr()>全部清仓</button>`;
+    };
+    
+    V.h = () =>
+      `<div class="c sc"><table>${HI.map((r) => `<tr><td>${tm(r.created_at)}<td>${r.symbol}<td class="${r.side == 'buy' ? 'u' : 'd'}">${r.side == 'buy' ? '买入' : '卖出'}<td>${f(r.qty)}@${f(r.price, 2)}</tr>`).join('') || '<tr><td>暂无交易</tr>'}</table></div>`;
+    
+    V.b = () => {
+      const w = bd == 'w',
+        L = w ? WK : GL,
+        mw = WK.find((x) => x.username == me.username),
+        wr = mw ? mw.rnk : 0,
+        d = rw(wr),
+        cl = mw && mw.claimed;
+      const row = (x) =>
+        `<tr class="${x.username == me.username ? 'on' : ''}" onclick="home('${esc(x.username)}')"><td>${x.rnk < 4 ? ['🥇', '🥈', '🥉'][x.rnk - 1] : x.rnk}<td>${esc(x.username)} ${x.vip == null ? '' : `<span class=badge>${vn(+x.vip)}</span>`} ${dot(x.username)}<td>${w ? (x.pct >= 0 ? '+' : '') + f(x.pct * 100, 2) + '%<br><span class=m>$' + f(x.total) + '</span>' : '$' + f(x.total)}</tr>`;
+      return `<div class=c><div class=r><button class="${w ? '' : 'on'}" onclick="bd='g';go('b')">🌍 全球榜</button><button class="${w ? 'on' : ''}" onclick="bd='w';go('b')">📅 每周榜</button></div><table>${L.slice(0, 30).map(row).join('') || '<tr><td>暂无数据</tr>'}</table><p class=m>👆 点击玩家，查看 VIP 等级和他的家园 · 榜单每 30 秒更新一次</p></div>
+    <div class=c><b>🎁 每周排名奖励</b><p class=m>周榜第1名💎100 · 第2名💎60 · 第3名💎30 · 4-10名💎10 · 🔴可领取 🟢已领取</p>我的周榜排名：${wr ? '第 ' + wr + ' 名' : '暂无'}，可领 💎${d}<br><button onclick=claim() ${cl || !d ? 'disabled' : ''}>${cl ? '🟢 本周已领取' : d ? '🔴 领取奖励' : '未上榜'}</button><table>${RW.map((r) => `<tr><td>第${r.week}周<td>第${r.rnk}名<td>💎${r.diamonds}<td>${tm(r.created_at)}</tr>`).join('')}</table></div>`;
+    };
+    
+    V.s =
+      () => `<div class=c><b>💎→💰 兑换金币</b> <span class=m>1💎 = 20,000金币</span><div class=r><input id=ex type=number min=1 placeholder="钻石数"><button onclick=exch()>兑换</button></div></div>
+    <div class=g>${Object.entries(SK)
+        .map(([k, s]) => {
+          const o = me.skins.includes(k);
+          return `<div class=c><div class=big>${Array.from(s.e)[0]}</div><b>${s.n}</b><br><span class=m>${s.p ? '💎' + s.p : '免费'}</span><br>${me.skin == k ? '<button disabled>使用中</button>' : o ? `<button onclick="eq('${k}')">使用</button>` : `<button onclick="buy('${k}')">购买</button>`}</div>`;
+        })
+        .join('')}</div>
+    <div class=c style="margin-top:10px"><b>🏡 家园背景皮肤</b><p class=m>装饰你的信息家园，来访的玩家也能看到。每款都有对应的漂浮装饰。</p></div>
+    <div class=g>${HS.map((h) => {
+        const own = (HC.owned || []).includes(h.id);
+        return `<div class=c><div style="--H:76px;height:76px;border-radius:10px;position:relative;overflow:hidden;background:${h.bg};margin-bottom:6px">${fxh(h, 7, 14)}</div><b>${h.n}</b><br><span class=m>💎${h.p}</span><br>${own ? (HC.skin == h.id ? '<button disabled>使用中</button>' : `<button onclick="hsUse('${h.id}')">使用</button>`) : `<button onclick="hsBuy('${h.id}')">购买</button>`}</div>`;
+      }).join('')}</div>`;
+    
+    V.x =
+      () => `<div class=c><b>💸 转金币</b> <span class=m>对方需在背包领取</span><input id=to placeholder="对方用户名"><input id=am type=number placeholder="金额"><button onclick=send()>转账</button></div>
+    <div class="c sc"><table>${
+        TX.map((r) => {
+          const o = r.from_id == me.id;
+          return `<tr><td>${tm(r.created_at)}<td>${o ? '转出' : '转入'}<td class="${o ? 'd' : 'u'}">${o ? '-' : '+'}${f(r.amount)}</tr>`;
+        }).join('') || '<tr><td>暂无记录</tr>'
+      }</table></div>`;
+    
+    V.u = () =>
+      `<div class=c><b>👤 账号</b><p class=m>用户名：${esc(me.username)}</p></div><div class=c><b>🔑 恢复码</b><p class=m>忘记密码时用它重置。重新生成后旧恢复码作废，请保存好。</p><button onclick=mrc()>生成 / 重新生成恢复码</button></div><div class=c><b style="color:var(--up)">⚠️ 删除账号</b><p class=m>永久删除账号及全部资产、持仓、合约和记录，无法恢复。需要输入密码确认。</p><input id=dp type=password placeholder="输入密码确认"><button class="bu wide" onclick=dacc()>永久删除账号</button></div>`;
+    
+    /* ----- 合约 ----- */
+    V.l = () => {
+      const op = CT.filter((c) => c.status == 'open'),
+        cl = CT.filter((c) => c.status != 'open').slice(0, 10),
+        eqf = (c) => c.margin * (1 + c.lev * (c.side == 'long' ? 1 : -1) * (px(c.symbol) / c.entry - 1));
+      return `<div class=c><b>⚡ 合约交易</b> <span class=m>标的 ${sel} · 现价 $${f(px(sel), 2)}（回行情页点股票可切换）</span><div class=r style="margin:6px 0">${[2, 5, 10, 20, 50, 100].map((l) => `<button class="${l == lv ? 'on' : 'off'}" style="padding:6px 2px;margin:0" onclick="lv=${l};R(true)">${l}x</button>`).join('')}</div><input id=cmg type=number placeholder="保证金（金币，至少100）" value="${cm || ''}" oninput="cm=Math.floor(+this.value)"><div class=r><button class=bu onclick="oc('long')">📈 做多 ${lv}x</button><button class=bd onclick="oc('short')">📉 做空 ${lv}x</button></div><p class=m>仓位 $${f(cm * lv)} · 反向波动约 ${f(100 / lv, 2)}% 即爆仓归零 · 做空 = 股价下跌赚钱</p></div>
+    <div class="c sc"><b>持仓合约</b><table>${
+        op
+          .map((c) => {
+            const e = eqf(c),
+              g = (e / c.margin - 1) * 100;
+            return `<tr><td>${c.symbol}<td class="${c.side == 'long' ? 'u' : 'd'}">${c.side == 'long' ? '多' : '空'}${c.lev}x<td class="${g >= 0 ? 'u' : 'd'}">${g >= 0 ? '+' : ''}${f(g, 1)}%<td>$${f(e)}<td><button onclick="cc(${c.id})" class=sm>平仓</button></tr>`;
+          })
+          .join('') || '<tr><td>暂无</tr>'
+      }</table></div>
+    <div class=c><b>最近结算</b><table>${cl.map((c) => `<tr><td>${c.symbol}<td>${c.side == 'long' ? '多' : '空'}${c.lev}x<td>${c.status == 'liquidated' ? '💥爆仓' : '平仓'}<td class="${c.pnl >= 0 ? 'u' : 'd'}">${f(c.pnl)}</tr>`).join('') || '<tr><td>暂无</tr>'}</table></div>`;
+    };
+    
+    /* ----- 新闻 ----- */
+    const MAXM = [35, 40, 50, 70, 100, 140, 200, 260, 320, 355, 360],
+      TIPN = [0, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20],
+      DAY = [0, 10, 30, 60, 100, 160, 300, 600, 1000, 2000, 5000];
+    const rem = (x) =>
+      x.kind == 'trend' ? Math.max(0, Math.round((new Date(x.created_at).getTime() + x.drift_minutes * 6e4 - Date.now()) / 6e4)) : 0;
+    const imp2 = (x) => {
+      const j = x.impact * 100,
+        s = j >= 0 ? '+' : '';
+      if (x.kind == 'trend')
+        return `开盘跳动 ${s}${f(j, 1)}%，预计未来 ${fmt(x.drift_minutes)} 内再 ${x.drift_pct >= 0 ? '+' : ''}${f(x.drift_pct * 100, 0)}%`;
+      return (x.kind == 'owner' ? '公司公告影响 ' : '股价瞬间 ') + s + f(j, 1) + '%';
+    };
+    const tag = (x) => (x.exclusive ? '🔒 SVIP独家' : x.kind == 'owner' ? '📢 公司公告' : x.kind == 'trend' ? '⏳ 趋势' : '⚡ 突发');
+    function newsPopHtml(x) {
+      const g = x.tone == 'good',
+        S = stk(x.symbol),
+        c = g ? '--up' : '--dn';
+      return `<div class=sheet style="border-top:6px solid var(${c})"><div class=m>${tag(x)} · ${esc(S.name)}（${x.symbol}）</div><h3>${esc(x.headline)}</h3><p>${esc(x.body)}</p><p class=big style="color:var(${c})">${g ? '利好' : '利空'}：${imp2(x)}</p><div class=r><button onclick="nwGo('${x.symbol}')">查看并交易</button><button class=off onclick=popX()>关闭</button></div></div>`;
+    }
+    function nwGo(s) {
+      popX();
+      pick(s);
+    }
+    V.n = () => {
+      const l = vlv(),
+        act = NW.filter((x) => x.kind == 'trend' && rem(x) > 0)
+          .sort((a, b) => rem(b) - rem(a))
+          .slice(0, TIPN[l]);
+      const tips =
+        l < 1
+          ? `<div class=c><b>🔮 VIP未来走势情报</b><p class=m>升级到 VIP1 解锁：提前知道哪些公司未来会涨/跌、还会持续多久。VIP等级越高，能看到的持续时间越长、公司越多；SVIP1 还有独家新闻。</p></div>`
+          : `<div class=c><b>🔮 VIP未来走势情报</b> <span class=m>可见 ≤${fmt(MAXM[l])} 的趋势 · 最多 ${TIPN[l]} 家</span><table>${
+              act
+                .map((x) => {
+                  const up = x.drift_pct >= 0;
+                  return `<tr onclick="pick('${x.symbol}')"><td>${esc(stk(x.symbol).name)}<td class="${up ? 'u' : 'd'}">${up ? '▲ 上涨' : '▼ 下跌'}<td>剩 ${fmt(rem(x))}<td class="${up ? 'u' : 'd'}">${up ? '+' : ''}${f(x.drift_pct * 100, 0)}%</tr>`;
+                })
+                .join('') || '<tr><td>当前暂无可见趋势</tr>'
+            }</table><p class=m>⚠️ 情报只是趋势预估。和真实市场一样，趋势途中随时可能出现 10 分钟到 2 小时的<b>反弹</b>，跟风也会亏钱。</p></div>`;
+      return (
+        tips +
+        `<div class=c><b>📰 财经新闻</b><p class=m>突发新闻让股价瞬间暴涨暴跌；趋势新闻会在之后持续推动股价（途中可能反弹）。等级低只能看到持续时间短的新闻。</p></div>` +
+        (NW.map((x) => {
+          const g = x.tone == 'good';
+          return `<div class=c onclick="pick('${x.symbol}')"><b class="${g ? 'u' : 'd'}">${g ? '利好' : '利空'}</b> <span class=m>${tag(x)} · ${esc(stk(x.symbol).name)} · ${tm(x.created_at)}</span><br><b>${esc(x.headline)}</b><p class=m>${esc(x.body)}</p><span class="${g ? 'u' : 'd'}">${imp2(x)}</span></div>`;
+        }).join('') || '<div class=c>暂无新闻</div>')
+      );
+    };
+    
+    /* ---------- 标签栏 ---------- */
+    const TABS = (bad) => [
+      ['v', 'VIP'],
+      ['m', '📈 行情', 1],
+      ['p', '💼 持仓', 1],
+      ['l', '⚡ 合约', 1],
+      ['a', '🏠 资产', 1],
+      ['c', '🏢 公司', 1],
+      ['k', '🎒 背包' + gdot(), 1],
+      ['e', '🔄 交易所'],
+      ['n', '新闻'],
+      ['t', '自动'],
+      ['b', '排行' + bad],
+      ['h', '历史'],
+      ['s', '商城'],
+      ['u', '账号'],
+      ['x', '转账'],
+      ['o', '设置'],
+    ];
+    /** 渲染当前页。force=false 时，若 HTML 与上次完全相同则什么也不做（省电、不卡） */
+    function R(force) {
+      if (!me) {
+        auth();
+        return;
+      }
+      const mw = WK.find((x) => x.username == me.username),
+        bad = mw && mw.rnk <= 10 && !mw.claimed ? '🔴' : '';
+      if (tab == 'c' && hldFor != csym) {
+        hldFor = csym;
+        lh().then(() => {
+          if (tab == 'c') R(true);
+        });
+      }
+      const html =
+        `<div class=tabs>${TABS(bad)
+          .map(([k, n, h]) => `<button class="${k == tab ? 'on' : ''} ${h ? 'hi' : 'lo'}" onclick="go('${k}')">${n}</button>`)
+          .join('')}</div>` + (V[tab] || V.m)();
+      if (!force && html === R.last && R.tab === tab) return;
+      const o = document.querySelector('#app .sc'),
+        st = o ? o.scrollTop : 0,
+        tb0 = document.querySelector('.tabs'),
+        sl = tb0 ? tb0.scrollLeft : 0,
+        wy = window.scrollY,
+        same = R.tab === tab;
+      R.last = html;
+      R.tab = tab;
+      $('app').innerHTML = html;
+      const n = document.querySelector('#app .sc');
+      if (n) n.scrollTop = st;
+      const nt = document.querySelector('.tabs');
+      if (nt) nt.scrollLeft = sl;
+      if (same) window.scrollTo(0, wy);
+      if (tab == 'm') draw();
+      if (tab == 't') {
+        arTy();
+        tUpd();
+      }
+    }
+    
+    /* ---------- 3D 资产图案（等距）---------- */
+    // ===== v1.11：资产升级（叠加 / 钻石收益 / 3D等距图）=====
+    let SC = 2.8,
+      OX = 58,
+      OY = 52;
+    const I = (x, y, z) => [OX + (x - y) * 0.866 * SC, OY + (x + y) * 0.5 * SC - z * SC].map((n) => n.toFixed(1)).join(','),
+      sh = (c, k) =>
+        '#' +
+        c
+          .slice(1)
+          .match(/../g)
+          .map((q) =>
+            Math.min(255, Math.round(parseInt(q, 16) * k))
+              .toString(16)
+              .padStart(2, '0'),
+          )
+          .join(''),
+      Q = (c, ...p) => `<polygon points="${p.map((a) => I(...a)).join(' ')}" fill="${c}"/>`,
+      B = (x, y, z, w, d, h, c) =>
+        Q(sh(c, 0.75), [x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]) +
+        Q(sh(c, 0.5), [x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]) +
+        Q(sh(c, 1.12), [x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]),
+      RF = (x, y, z, w, d, h, c) =>
+        Q(sh(c, 0.85), [x, y + d, z], [x + w, y + d, z], [x + w / 2, y + d / 2, z + h]) +
+        Q(sh(c, 0.55), [x + w, y, z], [x + w, y + d, z], [x + w / 2, y + d / 2, z + h]),
+      GW = (x, y, w, d, h, n, m, c) => {
+        let s = '';
+        for (let i = 0; i < n; i++)
+          for (let j = 0; j < m; j++) {
+            const a = x + (w * (i + 0.2)) / n,
+              b = x + (w * (i + 0.8)) / n,
+              z0 = (h * (j + 0.25)) / m,
+              z1 = (h * (j + 0.75)) / m;
+            s += Q(c, [a, y + d, z0], [b, y + d, z0], [b, y + d, z1], [a, y + d, z1]);
+          }
+        for (let i = 0; i < 2; i++)
+          for (let j = 0; j < m; j++) {
+            const a = y + (d * (i + 0.2)) / 2,
+              b = y + (d * (i + 0.8)) / 2,
+              z0 = (h * (j + 0.25)) / m,
+              z1 = (h * (j + 0.75)) / m;
+            s += Q(sh(c, 0.8), [x + w, a, z0], [x + w, b, z0], [x + w, b, z1], [x + w, a, z1]);
+          }
+        return s;
+      },
+      wh = (x, y, z, r) => {
+        const p = I(x, y, z).split(',');
+        return `<g transform="translate(${p[0]} ${p[1]}) matrix(${0.866 * SC} ${0.5 * SC} 0 ${-SC} 0 0)"><circle r="${r}" fill="#1a1a1a"/><circle r="${r * 0.5}" fill="#c8c8c8"/></g>`;
+      },
+      car = (x, y, L, W, c, t) => {
+        const hh = t == 1 ? 2.2 : 1.6,
+          ch = t == 1 ? 2.2 : 1.4,
+          z = 0.7,
+          x0 = x + L * 0.2,
+          x1 = x + L * (t == 1 ? 0.78 : 0.7),
+          y0 = y + W * 0.1,
+          y1 = y + W * 0.9,
+          z0 = z + hh,
+          z1 = z0 + ch,
+          ia = t == 1 ? 0.9 : 2.4,
+          xa = x0 + ia,
+          xb = x1 - ia * 1.3,
+          ya = y0 + 0.7,
+          yb = y1 - 0.7;
+        let s =
+          B(x, y, z, L, W, hh, c) +
+          (t == 3
+            ? Q(
+                '#111',
+                [x + 0.5, y + W * 0.42, z0 + 0.02],
+                [x + L - 0.5, y + W * 0.42, z0 + 0.02],
+                [x + L - 0.5, y + W * 0.58, z0 + 0.02],
+                [x + 0.5, y + W * 0.58, z0 + 0.02],
+              )
+            : '');
+        s +=
+          Q('#9fd0f0', [x0, y1, z0], [x1, y1, z0], [xb, yb, z1], [xa, yb, z1]) +
+          Q('#5f9ec8', [x1, y0, z0], [x1, y1, z0], [xb, yb, z1], [xb, ya, z1]) +
+          Q(sh(c, 1.15), [xa, ya, z1], [xb, ya, z1], [xb, yb, z1], [xa, yb, z1]);
+        s += wh(x + L * 0.22, y + W, z, t == 1 ? 1.2 : 1.05) + wh(x + L * 0.8, y + W, z, t == 1 ? 1.2 : 1.05);
+        s +=
+          Q('#fff3a0', [x + L, y + 0.5, z + 0.5], [x + L, y + 1.7, z + 0.5], [x + L, y + 1.7, z + 1.1], [x + L, y + 0.5, z + 1.1]) +
+          Q(
+            '#fff3a0',
+            [x + L, y + W - 1.7, z + 0.5],
+            [x + L, y + W - 0.5, z + 0.5],
+            [x + L, y + W - 0.5, z + 1.1],
+            [x + L, y + W - 1.7, z + 1.1],
+          );
+        if (t == 3)
+          s +=
+            B(x + 0.2, y + 1, z0, 0.4, 0.4, 1, '#111') +
+            B(x + 0.2, y + W - 1.4, z0, 0.4, 0.4, 1, '#111') +
+            B(x, y + 0.5, z0 + 1, 1.1, W - 1, 0.3, '#111');
+        return s;
+      },
+      cup = (x, y, z) => {
+        const p = I(x, y, z).split(',');
+        return `<g transform="translate(${p[0]} ${p[1]})"><path d="M-7-16H7L5 0H-5Z" fill="#fff"/><path d="M-6.3-10H6.3L5.4-1H-5.4Z" fill="#c68b59"/><ellipse cy="-16" rx="7" ry="2" fill="#eee"/><rect x="2" y="-27" width="2" height="12" fill="#e91e63"/><circle cx="-2" cy="-4" r="1.3" fill="#3b2314"/><circle cx="1" cy="-6" r="1.3" fill="#3b2314"/></g>`;
+      },
+      bur = (x, y, z) => {
+        const p = I(x, y, z).split(',');
+        return `<g transform="translate(${p[0]} ${p[1]})"><ellipse cy="-2" rx="9" ry="3" fill="#d9993d"/><ellipse cy="-5" rx="9.5" ry="3" fill="#5d3a1a"/><ellipse cy="-8" rx="10" ry="3" fill="#6abf40"/><path d="M-9-9A9 9 0 0 1 9-9Z" fill="#e8a64a"/></g>`;
+      };
+    function art(c) {
+      const k = c.art || (c.kind == 'house' ? 'h1' : c.kind == 'shop' ? 's1' : 'c1');
+      SC = 2.8;
+      OX = 58;
+      OY = 52;
+      let s = B(-2, -2, -1.4, 19, 17, 1.4, '#7fae6a');
+      const G = '#7fb7e6',
+        aw = (a, b) => {
+          let t = '';
+          for (let i = 0; i < 5; i++)
+            t += Q(i % 2 ? '#fff' : a, [2 + i * 2, 10, 5.2], [4 + i * 2, 10, 5.2], [4 + i * 2, 11.8, 4], [2 + i * 2, 11.8, 4]);
+          return t;
+        };
+      if (k == 'h1')
+        s +=
+          B(2, 2, 0, 10, 8, 7, '#f1e3c8') +
+          GW(2, 2, 10, 8, 7, 2, 1, G) +
+          Q('#6b3e1e', [5.5, 10, 0], [7.5, 10, 0], [7.5, 10, 3.5], [5.5, 10, 3.5]) +
+          RF(1, 1, 7, 12, 10, 5, '#c0392b');
+      else if (k == 'h2')
+        s +=
+          Q('#3ec6ff', [11, -1, 0.05], [16, -1, 0.05], [16, 2, 0.05], [11, 2, 0.05]) +
+          B(0, 2, 0, 14, 9, 6, '#f5f5f5') +
+          GW(0, 2, 14, 9, 6, 3, 1, '#5aa9e6') +
+          B(-0.5, 1.5, 6, 15, 10, 0.6, '#333') +
+          B(1, 3, 6.6, 8, 6, 3.5, '#e8e8e8') +
+          B(0.5, 2.5, 10.1, 9, 7, 0.5, '#333');
+      else if (k == 'h3')
+        s +=
+          B(-1, 3, 0, 6, 6, 6, '#efe0bd') +
+          B(12, 3, 0, 5, 6, 6, '#efe0bd') +
+          B(4, 2, 0, 9, 8, 9, '#f3e6c9') +
+          GW(4, 2, 9, 8, 9, 3, 2, G) +
+          [0, 1, 2, 3].map((i) => B(4.6 + i * 2.3, 10, 0, 0.8, 0.8, 9, '#fff')).join('') +
+          RF(3, 1, 9, 11, 10, 5, '#2c3e50') +
+          RF(-2, 2, 6, 8, 8, 3, '#34495e') +
+          RF(11, 2, 6, 7, 8, 3, '#34495e');
+      else if (k == 's1')
+        s +=
+          B(2, 2, 0, 10, 8, 7, '#ffc0d9') +
+          Q('#cfeeff', [3, 10, 0.8], [11, 10, 0.8], [11, 10, 3.2], [3, 10, 3.2]) +
+          aw('#ff6fa5') +
+          cup(7, 6, 7);
+      else if (k == 's2')
+        s +=
+          B(2, 2, 0, 10, 8, 7, '#ffb300') +
+          Q('#cfeeff', [3, 10, 0.8], [11, 10, 0.8], [11, 10, 3.2], [3, 10, 3.2]) +
+          aw('#e53935') +
+          bur(7, 6, 7);
+      else if (k == 's3')
+        s +=
+          B(0, 2, 0, 14, 10, 10, '#8fa3b8') +
+          GW(0, 2, 14, 10, 7, 5, 2, '#bfe6ff') +
+          Q('#e74c3c', [0, 12, 7.2], [14, 12, 7.2], [14, 12, 9.5], [0, 12, 9.5]) +
+          Q('#222', [5, 12, 0], [9, 12, 0], [9, 12, 3], [5, 12, 3]) +
+          B(1, 3, 10, 12, 8, 4, '#7a8fa5');
+      else if (k[0] == 'd') {
+        const t = +k[1],
+          ac = ['#3498db', '#9aa5b1', '#f1c40f'][t - 1];
+        s +=
+          B(0, 2, 0, 14, 8, 5, '#eceff1') +
+          Q('#9ad7ff', [1, 10, 0.5], [13, 10, 0.5], [13, 10, 4], [1, 10, 4]) +
+          B(-0.5, 1.5, 5, 15, 9.5, 0.7, ac);
+        for (let i = 0; i < t; i++) s += car(1 + i * 4.6, 11, 4.2, 2.4, ['#e74c3c', '#2ecc71', '#f39c12'][i], i == 0 ? 1 : 2);
+      } else s += car(2, 4, 12, 6, k == 'c1' ? '#3b82f6' : k == 'c2' ? '#e53935' : '#a3e635', +k[1]);
+      return `<svg viewBox="0 0 120 104" width="100%">${s}</svg>`;
+    }
+    
+    /* ---------- 10. 资产（按数量出售）与碎片产出 ---------- */
+    const yl = (c) => (c.kind == 'car' ? '折旧 · 💎' + (c.dia_rate || 0) + '/天' : '日收益 ' + f(c.rate * 2400, 0) + '%');
+    
+    /** 待领取收益：金币 + 钻石（钻石满1个才发，零头继续累积） */
+    function pendInc() {
+      const now = Date.now();
+      let gold = 0,
+        dia = +me.dia_frac || 0;
+      MYA.forEach((u) => {
+        const c = catOf(u.item_id);
+        gold += u.bought_price * (c.rate || 0) * Math.min(72, (now - new Date(u.last_claim)) / 36e5);
+        dia += ((c.dia_rate || 0) / 24) * Math.min(72, (now - new Date(u.dia_claim || u.last_claim)) / 36e5);
+      });
+      return { gold, dia };
+    }
+    /** 出售所得预估：被卖的资产现值 + 它们已累积的金币收益（最早买的先卖） */
+    function sellEst(item, q) {
+      const us = MYA.filter((u) => u.item_id == item)
+          .sort((a, b) => a.id - b.id)
+          .slice(0, q),
+        c = catOf(item),
+        now = Date.now();
+      let v = 0,
+        g = 0;
+      us.forEach((u) => {
+        v += val(u, c);
+        g += u.bought_price * (c.rate || 0) * Math.min(72, (now - new Date(u.last_claim)) / 36e5);
+      });
+      return { v, g };
+    }
+    
+    V.a = () => {
+      const G = {};
+      MYA.forEach((u) => (G[u.item_id] = G[u.item_id] || []).push(u));
+      const row = (c, n, rt, btn) =>
+        `<div class="row"><div style="width:76px;flex:none">${art(c)}</div><div><b>${esc(c.name)}</b>${n ? ' ×' + n : ''}<br><span class=m>${rt}</span></div>${btn}</div>`;
+      return `<div class=c><b>🏙️ 投资资产</b><p class=m>房产、商铺每天按买入价产生金币收益；汽车折旧，但每天产出钻石。收益最多累积72小时，持有期间一直产生。<b>出售只结算被卖掉的那几个，其它资产的收益照常累积，不会被清零。</b></p>待领取 <b id=pinc>…</b><br><button onclick=clm()>领取收益</button> <span class=m>钻石满1个才发放，零头会继续累积</span></div>
+    ${fragPanel()}
+    <div class=c><b>我的资产</b>${
+        Object.entries(G)
+          .map(([id, us]) => {
+            const c = catOf(+id);
+            return row(
+              c,
+              us.length,
+              `总值 $${f(us.reduce((s, u) => s + val(u, c), 0))} · ${yl(c)}`,
+              `<button onclick="sellOpen(${id})" class=sm style="flex:none;padding:6px 10px">出售</button>`,
+            );
+          })
+          .join('') || '<p class=m>暂无资产</p>'
+      }</div>
+    <div class="c sc"><b>购买</b>${CAT.filter((c) => c.active !== false)
+        .map((c) =>
+          row(
+            c,
+            (G[c.id] || []).length,
+            `$${f(c.price)} · ${yl(c)} · 产出 ${fl(famOf(c))}碎片`,
+            `<button onclick="ba(${c.id})" class=sm style="flex:none;padding:6px 12px">买</button>`,
+          ),
+        )
+        .join('')}</div>`;
+    };
+    
+    /* ----- 出售数量面板 ----- */
+    function sellOpen(item) {
+      const n = MYA.filter((u) => u.item_id == item).length;
+      if (!n) return msg('你没有这个资产');
+      slB = { item, q: 1 };
+      sellDraw();
+    }
+    function sellDraw() {
+      const c = catOf(slB.item),
+        n = MYA.filter((u) => u.item_id == slB.item).length;
+      slB.q = Math.max(1, Math.min(n, Math.floor(+slB.q) || 1));
+      modal(`<div class=sheet><div class=r><b style="flex:1">出售 ${esc(c.name)}</b><button onclick=modalX() style="flex:none;background:#8886">✕</button></div>
+    <div class=r style="margin:6px 0"><div style="width:90px;flex:none">${art(c)}</div><div><span class=m>你拥有 <b>${n}</b> 个 · 先卖最早买的</span></div></div>
+    <div class=r><button onclick="sellQ(slB.q-1)">−</button><input id=slq type=number min=1 max=${n} value="${slB.q}" onchange="sellQ(this.value)"><button onclick="sellQ(slB.q+1)">+</button></div>
+    <div class=r><button class=off onclick="sellQ(1)">1个</button><button class=off onclick="sellQ(Math.ceil(${n}/2))">一半</button><button class=off onclick="sellQ(${n})">全部</button></div>
+    <p id=sle></p><p class=m>只结算被卖掉的那几个的收益；剩下的资产收益计时不受影响。</p>
+    <button id=slg class="bu wide" onclick=sellGo()>确认出售</button></div>`);
+      sellUpd();
+    }
+    function sellQ(q) {
+      const n = MYA.filter((u) => u.item_id == slB.item).length;
+      slB.q = Math.max(1, Math.min(n, Math.floor(+q) || 1));
+      $('slq').value = slB.q;
+      sellUpd();
+    }
+    function sellUpd() {
+      const e = sellEst(slB.item, slB.q);
+      $('sle').innerHTML =
+        `出售 <b>${slB.q}</b> 个 · 资产现值 $${f(e.v)} + 已累积收益 $${f(e.g)}<br><span class=big>合计 $${f(e.v + e.g)}</span>`;
+      $('slg').textContent = `确认出售 ${slB.q} 个`;
+    }
+    async function sellGo() {
+      const b = slB;
+      if (!b) return;
+      const done = await rp('sell_assets', { p_item: b.item, p_qty: b.q }, '已出售');
+      if (done) {
+        modalX();
+        fragTick();
+      }
+    }
+    
+    /* ----- 碎片：3D 效果（把资产图案切成 3 块）----- */
+    const TNm = ['普通', '高级', '豪华'],
+      KN = { car: ['汽车', '🚗'], house: ['房子', '🏠'], shop: ['商铺', '🏪'] };
+    const FAMS = ['car1', 'car2', 'car3', 'house1', 'house2', 'house3', 'shop1', 'shop2', 'shop3'];
+    const FART = { car1: 'c1', car2: 'c2', car3: 'c3', house1: 'h1', house2: 'h2', house3: 'h3', shop1: 's1', shop2: 's2', shop3: 's3' };
+    const fl = (fam) => TNm[+fam.slice(-1) - 1] + KN[fam.slice(0, -1)][0];
+    const fic = (fam) => KN[fam.slice(0, -1)][1];
+    const famOf = (c) => c.fam || FAMS.find((x) => x.startsWith(c.kind == 'car' || c.kind == 'house' ? c.kind : 'shop')) || 'shop1';
+    const own = (fam, no) => FR[fam + no] || 0;
+    
+    /** 每个碎片家族用一件代表资产的图案（等级最近的那件）；只生成一次放进隐藏的 <defs>，各碎片用 <use> 引用 */
+    function famDefs() {
+      if (famDefs.cat === CAT) return;
+      famDefs.cat = CAT;
+      const key = CAT.map((c) => c.id + (c.fam || '')).join(',');
+      if (famDefs.key === key) return;
+      famDefs.key = key;
+      let el = $('fdefs');
+      if (!el) {
+        document.body.insertAdjacentHTML('beforeend', '<svg id=fdefs width=0 height=0 style="position:absolute"></svg>');
+        el = $('fdefs');
+      }
+      el.innerHTML =
+        '<defs>' +
+        FAMS.map((fam) => {
+          const rep = CAT.filter((c) => c.fam == fam).sort((a, b) => a.price - b.price)[0],
+            c = rep ? Object.assign({}, rep, { art: rep.art || FART[fam] }) : { kind: fam.slice(0, -1), art: FART[fam] };
+          return `<g id="fa-${fam}">${art(c)
+            .replace(/^<svg[^>]*>/, '')
+            .replace(/<\/svg>$/, '')}</g>`;
+        }).join('') +
+        '</defs>';
+    }
+    /** 一块碎片：no=1/2/3 对应图案的左/中/右三分之一 */
+    function shard(fam, no, cnt, cls, label) {
+      famDefs();
+      return `<div class="shard ${cnt ? 'have' : 'no'} ${cls || ''}"><div class=pc><div class=pi><span class=tag>${no}号</span><svg viewBox="${17 + 29 * (no - 1)} 20 29 80" preserveAspectRatio="xMidYMid slice"><use href="#fa-${fam}"/></svg></div></div><div class=cnt>${label == null ? (cnt ? '✅ ×' + cnt : '❌') : label}</div></div>`;
+    }
+    
+    /* ----- 碎片产出（资产页）----- */
+    let FT = null,
+      FTat = 0,
+      FTt = null;
+    async function fragTick() {
+      clearTimeout(FTt);
+      if (!me) return;
+      if (document.hidden) {
+        FTt = setTimeout(fragTick, 30000);
+        return;
+      }
+      const r = await sb.rpc('frag_tick');
+      if (r.error || !r.data) {
+        FTt = setTimeout(fragTick, 60000);
+        return;
+      }
+      FT = r.data;
+      FTat = Date.now();
+      if (r.data.new && r.data.new.length) dropPop(r.data.new);
+      const ns = (FT.fams || []).map((x) => x.next_in);
+      FTt = setTimeout(fragTick, Math.max(3, ns.length ? Math.min(...ns) : 60) * 1000 + 1200);
+      if (tab == 'a' || tab == 'k') R();
+    }
+    function fragPanel() {
+      const fams = (FT && FT.fams) || [],
+        v = +me.vip || 0;
+      if (!fams.length)
+        return `<div class=c><b>🧩 碎片产出</b><p class=m>拥有房子、商铺、汽车后，每个等级每分钟都有机会掉落碎片（概率 30% + VIP×6%，最高 90%）。买一件资产就会开始产出！</p></div>`;
+      const tot = fams.reduce((s, a) => s + a.pending.reduce((x, y) => x + y, 0), 0);
+      return `<div class=c><b>🧩 碎片产出</b> <span class=m>每分钟掉落率 <b>${f((FT.p || 0.3) * 100, 0)}%</b>（30% + VIP${v}×6%，最高 90%）</span>
+    <p class=m>每个等级的资产各自掷骰，掉落的碎片先放在这里，<b>手动领取</b>后进入背包，集齐 1-3 号就能合成。</p>
+    ${tot ? `<button class="bu wide" onclick="claimFr()">🎁 全部领取（${tot} 张）</button>` : ''}
+    ${fams
+      .map((a) => {
+        const n = a.pending.reduce((x, y) => x + y, 0);
+        return `<div style="border-top:1px solid #8882;margin-top:8px;padding-top:8px"><div class=r><b style="flex:1">${fic(a.fam)} ${fl(a.fam)} <span class=m>· ${a.owned} 件</span></b><span class=m>⏱ 下次掉落判定 <b data-cd="${a.fam}">--:--</b></span></div>
+    <div class=shards>${[1, 2, 3].map((i) => shard(a.fam, i, a.pending[i - 1], a.pending[i - 1] ? 'pend' : '', a.pending[i - 1] ? '待领取 ×' + a.pending[i - 1] : '—')).join('')}</div>
+    ${n ? `<button class="wide" onclick="claimFr('${a.fam}')">领取 ${fl(a.fam)}碎片（${n}）</button>` : ''}</div>`;
+      })
+      .join('')}</div>`;
+    }
+    async function claimFr(fam) {
+      const done = await rp('claim_fragments', fam ? { p_fam: fam } : {}, '已领取');
+      if (done) fragTick();
+    }
+    function dropPop(list) {
+      const g = {};
+      list.forEach((x) => {
+        const k = x.fam + '|' + x.no;
+        g[k] = (g[k] || 0) + 1;
+      });
+      const ks = Object.keys(g),
+        show = ks.slice(0, 3);
+      const html = `<div class=sheet style="text-align:center;border-top:6px solid #fde047"><div style="font-size:42px" class=tickfx>🧩</div><h3>碎片掉落！</h3>
+    <div class=shards style="justify-content:center">${show
+        .map((k) => {
+          const [fam, no] = k.split('|');
+          return shard(fam, +no, 1, 'pend', '×' + g[k]);
+        })
+        .join('')}</div>
+    <p>${ks
+        .slice(0, 4)
+        .map((k) => {
+          const [fam, no] = k.split('|');
+          return `${fl(fam)} ${no}号 ×${g[k]}`;
+        })
+        .join('、')}${ks.length > 4 ? ' 等' : ''}</p>
+    <p class=m>共 ${list.length} 张，已放进「资产」页的待领取，<b>手动领取</b>后才会进背包。</p>
+    <div class=r><button onclick="dropGo()">去领取</button><button class=off onclick=popX()>稍后</button></div></div>`;
+      pop(html, 'drop');
+    }
+    function dropGo() {
+      popX();
+      go('a');
+    }
+    
+    /** 每秒只更新倒计时和待领取收益的文字，不重绘页面 */
+    function tickUI() {
+      if (!me || document.hidden) return;
+      const pi = $('pinc');
+      if (pi && MYA) {
+        const p = pendInc();
+        pi.textContent = `$${f(p.gold)} · 💎${Math.floor(p.dia)}`;
+      }
+      if (FT)
+        document.querySelectorAll('[data-cd]').forEach((e) => {
+          const a = (FT.fams || []).find((x) => x.fam == e.dataset.cd);
+          if (a) e.textContent = mmss((((a.next_in - (Date.now() - FTat) / 1000) % 60) + 60) % 60);
+        });
+    }
+    setInterval(tickUI, 1000);
+    
+    /* ---------- 11. 背包（礼物 + 碎片合成）---------- */
+    let GN = new Set(),
+      GQ = [];
+    async function lg() {
+      const r = await sb.from('gifts').select('*').order('id', { ascending: false }).limit(60);
+      if (r.error || !r.data) return;
+      GF = r.data;
+      GF.filter((g) => g.to_id == me.id && !g.claimed && !GN.has(g.id))
+        .reverse()
+        .forEach((g) => {
+          GN.add(g.id);
+          pop(
+            `<div class=sheet style="border-radius:16px;max-width:380px;border-top:6px solid var(--ac);text-align:center"><div style="font-size:44px">🎁</div><h3>收到一份礼物</h3><p>来自 <b>${esc(g.from_name || '神秘玩家')}</b></p><p class=big>💰 $${f(g.amount)}</p><p class=m>请到背包领取，领取后金币才会到账。</p><div class=r><button onclick="popX();go('k')">前往背包</button><button class=off onclick=popX()>稍后</button></div></div>`,
+            'claim',
+          );
+        });
+    }
+    const cg = (id) => rp('claim_gift', { p_id: id }, '已领取');
+    async function cga() {
+      for (const g of GF.filter((g) => g.to_id == me.id && !g.claimed)) {
+        const r = await sb.rpc('claim_gift', { p_id: g.id });
+        if (r.error) return msg(er(r.error));
+      }
+      sfx('claim');
+      msg('已全部领取');
+      await ld(true);
+      R(true);
+    }
+    const pr2 = (v, fails) => Math.min(0.95, 0.3 + Math.min(v, 10) * 0.04 + Math.min(fails, 5) * 0.05);
+    
+    V.k = () => {
+      const inc = GF.filter((g) => g.to_id == me.id),
+        pen = inc.filter((g) => !g.claimed),
+        out = GF.filter((g) => g.from_id == me.id),
+        v = +me.vip || 0;
+      const gifts = `<div class=c><b>🎒 背包</b><p class=m>别的玩家转给你的金币会先放在这里，领取后才会到账。</p><b>待领取（${pen.length}）</b>${pen.map((g) => `<div class=row><div>🎁 <b>${esc(g.from_name || '神秘玩家')}</b> 送你<br><span class=big>$${f(g.amount)}</span> <span class=m>${tm(g.created_at)}</span></div><button class=bu style="flex:none;margin:0" onclick="cg(${g.id})">领取</button></div>`).join('') || '<p class=m>暂无待领取礼物</p>'}${pen.length > 1 ? '<button class=wide onclick=cga()>全部领取</button>' : ''}</div>
+    <div class="c sc"><b>记录</b><table>${
+        inc
+          .filter((g) => g.claimed)
+          .map((g) => `<tr><td>${tm(g.created_at)}<td>收到 ${esc(g.from_name || '')}<td class=u>+${f(g.amount)}</tr>`)
+          .concat(
+            out.map((g) => `<tr><td>${tm(g.created_at)}<td>寄出 ${g.claimed ? '(已领取)' : '(待对方领取)'}<td class=d>-${f(g.amount)}</tr>`),
+          )
+          .join('') || '<tr><td>暂无记录</tr>'
+      }</table></div>`;
+      const synth =
+        `<div class=c><b>🧩 碎片合成</b><p class=m>碎片来自<b>资产产出</b>：在「资产」页手动领取后进入这里。每种需要集齐自己的 1-3 号各一张，合成成功得到对应VIP物品：普通 +${XPV[0]} / 高级 +${XPV[1]} / 豪华 +${XPV[2]} 经验。失败会损失随机1张碎片。缺碎片可以去「🔄交易所」买。</p></div>` +
+        [1, 2, 3]
+          .map(
+            (t) =>
+              `<div class=c><b style="font-size:16px">${['🥉', '🥈', '🥇'][t - 1]} ${TNm[t - 1]}级</b> <span class=m>合成得 +${XPV[t - 1]} 经验</span>${[
+                'car',
+                'house',
+                'shop',
+              ]
+                .map((k) => {
+                  const fam = k + t,
+                    fails = PT[fam] || 0,
+                    p = pr2(v, fails),
+                    miss = [1, 2, 3].filter((i) => !own(fam, i));
+                  return `<div style="border-top:1px solid #8882;margin-top:8px;padding-top:8px"><b>${fic(fam)} ${fl(fam)}</b><div class=shards>${[1, 2, 3].map((i) => shard(fam, i, own(fam, i))).join('')}</div><p class=m>成功率 ${f(p * 100, 0)}%（30% + VIP${v}×4% + 保底${Math.min(fails, 5)}×5%）</p><button class="${miss.length ? 'off' : 'bu'} wide" ${miss.length ? 'disabled' : ''} onclick="sy('${fam}')">${miss.length ? '缺少 ' + miss.join('、') + ' 号' : '🧩 合成'}</button></div>`;
+                })
+                .join('')}</div>`,
+          )
+          .join('');
+      return gifts + synth;
+    };
+    
+    /* ---------- VIP ---------- */
+    const FK = [
+      ['car', '汽车', '🚗'],
+      ['house', '房子', '🏠'],
+      ['shop', '商铺', '🏪'],
+    ];
+    const NEED = [100, 500, 1000, 3000, 6000, 10000, 30000, 60000, 100000, 200000],
+      XPV = [100, 500, 2000],
+      TN = ['普通', '高级', '豪华'],
+      VP = [
+        ['#9ca3af', '#4b5563'],
+        ['#4ade80', '#15803d'],
+        ['#60a5fa', '#1d4ed8'],
+        ['#c084fc', '#6b21a8'],
+        ['#f472b6', '#9d174d'],
+        ['#fb923c', '#9a3412'],
+        ['#f87171', '#991b1b'],
+        ['#fde047', '#a16207'],
+        ['#f1f5f9', '#0369a1'],
+        ['#67e8f9', '#6d28d9'],
+        ['#fde047', '#be185d'],
+      ],
+      vlv = () => (me ? Math.max(0, Math.min(10, +me.vip || 0)) : 0),
+      vn = (l) => (l < 10 ? 'VIP' + l : 'SVIP1');
+    function vipb(l, w) {
+      const [a, b] = VP[l],
+        g = 'vg' + l,
+        t = vn(l);
+      let o = `<svg viewBox="0 0 100 100" width="${w}" height="${w}"><defs><radialGradient id="${g}" cx=".35" cy=".3" r=".95"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient><linearGradient id="rb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f87171"/><stop offset=".25" stop-color="#fde047"/><stop offset=".5" stop-color="#4ade80"/><stop offset=".75" stop-color="#60a5fa"/><stop offset="1" stop-color="#c084fc"/><animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="4s" repeatCount="indefinite"/></linearGradient></defs>`;
+      if (l >= 5) {
+        const wg = `<path d="M20 48Q0 34 3 12Q20 20 28 34Z" fill="#fff" stroke="${b}" stroke-width="2"/><path d="M22 56Q4 52 4 34Q20 36 28 46Z" fill="${a}" stroke="${b}" stroke-width="2"/>`;
+        o += wg + `<g transform="translate(100 0) scale(-1 1)">${wg}</g>`;
+      }
+      o += `<circle cx="50" cy="52" r="36" fill="url(#${g})" stroke="${l >= 8 ? 'url(#rb)' : l >= 5 ? '#fde047' : sh(b, 1.3)}" stroke-width="${l >= 8 ? 9 : 7}"/><circle cx="50" cy="52" r="28" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/><ellipse cx="38" cy="34" rx="16" ry="8" fill="#fff" opacity=".35" transform="rotate(-25 38 34)"/>`;
+      o += `<text x="50" y="${l < 10 ? 59 : 57}" text-anchor="middle" font-size="${l < 10 ? 22 : 17}" font-weight="900" font-family="system-ui,sans-serif" fill="#fff" stroke="${b}" stroke-width="3.5" paint-order="stroke">${t}</text>`;
+      if (l >= 7)
+        o += `<path d="M33 26L36 8L45 19L50 4L55 19L64 8L67 26Z" fill="#fde047" stroke="#b45309" stroke-width="2" stroke-linejoin="round"/><circle cx="50" cy="12" r="2.5" fill="#ef4444"/>`;
+      if (l >= 9) o += `<path d="M50 84L59 92L50 100L41 92Z" fill="#67e8f9" stroke="#0e7490" stroke-width="2"/>`;
+      if (l >= 8)
+        o += [
+          [14, 20],
+          [88, 30],
+          [10, 70],
+          [90, 74],
+        ]
+          .map(
+            (p, i) =>
+              `<path d="M${p[0]} ${p[1] - 5}L${p[0] + 1.6} ${p[1] - 1.6}L${p[0] + 5} ${p[1]}L${p[0] + 1.6} ${p[1] + 1.6}L${p[0]} ${p[1] + 5}L${p[0] - 1.6} ${p[1] + 1.6}L${p[0] - 5} ${p[1]}L${p[0] - 1.6} ${p[1] - 1.6}Z" fill="#fff"><animate attributeName="opacity" values="1;.1;1" dur="${1.2 + i * 0.3}s" repeatCount="indefinite"/></path>`,
+          )
+          .join('');
+      return o + '</svg>';
+    }
+    
+    const V_VIP_BASE = () => {
+      const l = vlv(),
+        mx = l >= 10,
+        need = mx ? 0 : NEED[l],
+        ex = +me.vip_exp || 0,
+        pc = mx ? 100 : Math.min(100, (ex / need) * 100),
+        dia = l == 9 ? 999 : 0,
+        can = !mx && ex >= need && me.diamonds >= dia;
+      const its = FK.flatMap(([k, n, ic]) => [1, 2, 3].map((t) => [k, n, ic, t, VI[k + t] || 0])).filter((x) => x[4] > 0);
+      return `<div class=c style="text-align:center">${vipb(l, 130)}<div class=big>${vn(l)}</div>${mx ? '<p class=m>已达最高等级 🎉</p>' : `<div style="background:#8883;border-radius:8px;height:14px;overflow:hidden"><div style="width:${pc}%;height:100%;background:var(--ac)"></div></div><p class=m>VIP经验 ${f(ex)} / ${f(need)}${dia ? ' · 另需 💎' + dia + '（你有 ' + me.diamonds + '）' : ''}</p><button class="${can ? 'bu' : 'off'}" style="width:100%" ${can ? '' : 'disabled'} onclick=vup()>升级到 ${vn(l + 1)}${dia ? '（消耗💎999）' : ''}</button>`}</div>
+    <div class=c><b>🎖️ VIP物品</b><p class=m>在背包里用碎片合成获得（碎片来自资产产出）。使用后增加VIP经验：普通+${XPV[0]}，高级+${XPV[1]}，豪华+${XPV[2]}。升级会扣除对应经验，多余的保留。</p>${its.map(([k, n, ic, t, c]) => `<div class=r style="border-top:1px solid #8882;padding:4px 0"><div style="flex:1">${ic} ${n}·${TN[t - 1]} ×${c}<br><span class=m>+${XPV[t - 1]}经验/个</span></div><button style="flex:none;margin:0" onclick="vui('${k}',${t},1)">使用1</button><button class=off style="flex:none;margin:0" onclick="vui('${k}',${t},${c})">全部</button></div>`).join('') || '<p class=m>暂无物品，去背包用碎片合成吧</p>'}</div>
+    <div class=c><b>等级一览</b><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px">${[...Array(11).keys()].map((i) => `<div style="text-align:center;${i > l ? 'opacity:.6' : ''}">${vipb(i, 64)}<div class=m>${i ? f(NEED[i - 1]) + '经验' + (i == 10 ? '<br>+💎999' : '') : '初始'}</div></div>`).join('')}</div></div>`;
+    };
+    
+    /* ---------- 12. 公司与控股 ---------- */
+    const ownerPanel = () => `<div class=c><b>👑 大股东权限</b><p class=m>控股期间不能对自己的公司开杠杆合约；价格影响有上限，防止过度操纵。</p>
+    <b>✏️ 改名</b> <span class=m>$200,000 · 24小时一次</span><input id=cnm maxlength=8 placeholder="新公司名（2-8字）"><button style="width:100%" onclick=cRename()>改名</button>
+    <b>📢 发布公司公告</b> <span class=m>$50,000 · 3小时一次 · 利好 +2%~+6%，丑闻 −3%~−8%</span><select id=cnt><option value=good>🟢 利好公告</option><option value=bad>🔴 丑闻 / 利空公告</option></select><input id=cnh maxlength=30 placeholder="标题（4-30字）"><input id=cnb maxlength=120 placeholder="内容（10-120字）"><button style="width:100%" onclick=cNews()>发布公告</button>
+    <b>💹 回购股份（推高股价）</b> <span class=m>用自己的钱买入流通股，最多推高5% · 1小时一次</span><input id=cba type=number placeholder="回购金额（至少 $10,000）"><button class=bu style="width:100%" onclick=cBuy()>回购</button>
+    <b>📉 增发新股（套现，股价下跌）</b> <span class=m>按95%市价发行，每增发1%股价约 −0.8%；持股比例被稀释，可能失去控股</span><select id=cis><option value=1>1%</option><option value=2>2%</option><option value=3>3%</option><option value=4>4%</option><option value=5>5%</option></select><button class=bd style="width:100%" onclick=cIss()>增发</button>
+    <b>🤝 出售公司</b> <span class=m>以市价 +15% 的控股溢价卖出你的全部股份</span><button class=bd style="width:100%" onclick=cSell()>出售公司</button></div>`;
+    V.c = () => {
+      const S = ST.find((a) => a.symbol == csym) || { name: '', price: 0 },
+        C = CI[csym] || {},
+        ts = +(S.total_shares || C.total_shares) || 0,
+        held = +C.held || 0,
+        my = +C.my_qty || 0,
+        own = C.owner_name,
+        isO = !!own && own == me.username,
+        pct = (q) => (ts ? f((q / ts) * 100, 2) + '%' : '-'),
+        need = Math.max(0, Math.ceil(ts * 0.51) - my),
+        fl = Math.max(0, Math.floor(ts * 0.7) - held);
+      return (
+        `<div class=c><b>🏢 公司与控股</b><p class=m>每家公司：董事会持股30%（锁定，不可购买），其余70%为流通股，散户和未售出的股份都可以买。持股超过51%成为控股大股东，可改名、发公告、回购/增发、出售公司。</p><select onchange="cs(this.value)">${ST.map((s) => `<option value="${s.symbol}" ${s.symbol == csym ? 'selected' : ''}>${s.symbol} ${esc(s.name)}${CI[s.symbol] && CI[s.symbol].owner_name ? ' 👑' : ''}</option>`).join('')}</select></div>
+    <div class=c><b>${esc(S.name)}</b> ${own ? '👑 控股：' + esc(own) : '<span class=m>暂无控股股东</span>'}<br><span class=m>总股本 ${f(ts)} 股 · 市值 $${f(S.price * ts)} · 现价 $${f(S.price, 2)}</span>
+    <table><tr><td>董事会（锁定）<td>30.00%</tr><tr><td>玩家持有<td>${pct(held)}（${f(held)} 股）</tr><tr><td>散户 / 未售出<td>${f(Math.max(0, 70 - (ts ? (held / ts) * 100 : 0)), 2)}%（可购买 ${f(fl)} 股）</tr><tr><td>我的持股<td>${pct(my)}（${f(my)} 股）</tr></table>
+    ${isO ? '<p class=u><b>你是控股大股东 👑</b></p>' : `<p class=m>距离控股还需 ${f(need)} 股 ≈ $${f(need * S.price)}（${pct(need)}）</p>`}<button style="width:100%" onclick="pick('${csym}')">买入 / 卖出 ${esc(S.name)}</button></div>
+    <div class=c><b>前五大股东</b><table>${HLD.map((h, i) => `<tr><td>${i + 1}<td>${esc(h.n)}<td>${pct(h.q)}<td class=m>${f(h.q)}股</tr>`).join('') || '<tr><td>暂无玩家持股</tr>'}</table></div>` +
+        (isO ? ownerPanel() : '')
+      );
+    };
+    cs = (s) => {
+      csym = s;
+      hldFor = s;
+      HLD = [];
+      R();
+      lh().then(() => {
+        if (tab == 'c') R();
+      });
+    };
+    cRename = () => rp('rename_company', { p_symbol: csym, p_name: $('cnm').value.trim() }, '改名成功');
+    cNews = () =>
+      rp(
+        'owner_news',
+        { p_symbol: csym, p_tone: $('cnt').value, p_headline: $('cnh').value.trim(), p_body: $('cnb').value.trim() },
+        '公告已发布',
+      );
+    cBuy = () => rp('buyback', { p_symbol: csym, p_amount: Math.floor(+$('cba').value) }, '回购完成');
+    cIss = () => rp('issue_shares', { p_symbol: csym, p_pct: +$('cis').value }, '增发完成');
+    cSell = () => {
+      if (confirm('确定出售公司？将以市价 +15% 的控股溢价卖出你持有的全部股份。')) rp('sell_company', { p_symbol: csym }, '公司已出售');
+    };
+    
+    /* ---------- 13. 交易所 ---------- */
+    const iname = (x) =>
+      x.item == 'gold' ? '💰 金币（1手=1万）' : x.item == 'dia' ? '💎 钻石' : `🧩 ${fic(x.fam)}${fl(x.fam)} ${x.fno}号碎片`;
+    const cname = (c) => (c == 'gold' ? '金币' : '💎');
+    const uname = (x) => (x.item == 'gold' ? '每手' : x.item == 'dia' ? '每个' : '每张');
+    async function lex() {
+      const [a, b, c] = await Promise.all([
+        sb.from('exchange_open').select('*'),
+        sb.from('exchange_mine').select('*'),
+        sb.from('exchange_recent').select('*'),
+      ]);
+      if (!a.error) EXO = a.data || [];
+      if (!b.error) EXM = b.data || [];
+      if (!c.error) EXR = c.data || [];
+    }
+    async function exCall(fn, args, ok) {
+      if (exBusy) return false;
+      exBusy = true;
+      let o = false;
+      try {
+        o = await rp(fn, args, ok);
+      } finally {
+        exBusy = false;
+      }
+      return o;
+    }
+    exTab = (t) => {
+      exT = t;
+      R();
+    };
+    exFil = (f2) => {
+      exF = f2;
+      R();
+    };
+    exSet = (k, v) => {
+      exSel[k] = v;
+      if (k == 'item') {
+        exSel.cur = v == 'gold' ? 'dia' : v == 'dia' ? 'gold' : exSel.cur;
+      }
+      R();
+    };
+    exPrev = () => {
+      const q = Math.floor(+exSel.qty) || 0,
+        p = Math.floor(+exSel.price) || 0,
+        t = q * p,
+        el = $('exTot'),
+        cur = exSel.item == 'gold' ? 'dia' : exSel.item == 'dia' ? 'gold' : exSel.cur;
+      if (el)
+        el.textContent = t
+          ? `总价 ${f(t)} ${cname(cur)}，成交后你实得 ${f(t - Math.floor(t * 0.02))}（扣2%手续费）`
+          : '填写数量和单价后显示总价';
+    };
+    exList = () => {
+      const s = exSel,
+        q = Math.floor(+s.qty),
+        p = Math.floor(+s.price),
+        cur = s.item == 'gold' ? 'dia' : s.item == 'dia' ? 'gold' : s.cur;
+      if (!(q >= 1)) return msg('请输入数量');
+      if (!(p >= 1)) return msg('请输入单价');
+      if (p > 1e11 || q > 1e6) return msg('数量或价格太大');
+      if (s.item == 'frag' && own(s.fam, s.fno) < q) return msg('碎片数量不足');
+      if (s.item == 'dia' && me.diamonds < q) return msg('钻石不足');
+      if (s.item == 'gold' && me.cash < q * 1e4) return msg('金币不足（1手=1万金币）');
+      exCall(
+        'ex_list',
+        { p_item: s.item, p_fam: s.item == 'frag' ? s.fam : null, p_fno: s.item == 'frag' ? s.fno : null, p_qty: q, p_price: p, p_cur: cur },
+        '挂单成功',
+      ).then((ok) => {
+        if (ok) {
+          exSel.qty = '';
+          exSel.price = '';
+          exT = 'm';
+          R();
+        }
+      });
+    };
+    exCancel = (id) => exCall('ex_cancel', { p_id: id }, '已撤单');
+    // 购买弹窗
+    exOpen = (id) => {
+      const x = EXO.find((l) => l.id == id);
+      if (!x) return msg('这个挂单已经结束了');
+      exB = { id, q: 1 };
+      exDraw();
+    };
+    exX = () => modalX();
+    exQ = (q) => {
+      const x = EXO.find((l) => l.id == exB.id);
+      if (!x) return exX();
+      exB.q = Math.max(1, Math.min(x.qty, Math.floor(+q) || 1));
+      exDraw();
+    };
+    function exDraw() {
+      const x = EXO.find((l) => l.id == (exB || {}).id),
+        b = $('md');
+      if (!x) {
+        exX();
+        return;
+      }
+      const tot = exB.q * x.price,
+        have = x.cur == 'gold' ? me.cash : me.diamonds,
+        ok = have >= tot,
+        mine = x.seller == me.username;
+      b.style.display = 'flex';
+      b.innerHTML = `<div class=sheet><div class=r><b style="flex:1">${iname(x)}</b><button onclick=exX() style="flex:none;background:#8886">✕</button></div><p class=m>卖家 ${esc(x.seller)} · 剩余 ${f(x.qty)} · ${uname(x)} ${f(x.price)} ${cname(x.cur)}</p>
+    <div class=r><button onclick="exQ(${exB.q - 1})">−</button><input id=exq type=number min=1 max=${x.qty} value="${exB.q}" onchange="exQ(this.value)"><button onclick="exQ(${exB.q + 1})">+</button><button class=off onclick="exQ(${x.qty})">最大</button></div>
+    <p><b>总价 ${f(tot)} ${cname(x.cur)}</b> <span class=m>你有 ${f(have)}</span></p>
+    <button class="${ok && !mine ? 'bu' : 'off'}" style="width:100%" ${ok && !mine ? '' : 'disabled'} onclick="exGo()">${mine ? '不能买自己的' : ok ? '确认购买' : x.cur == 'gold' ? '金币不足' : '钻石不足'}</button></div>`;
+    }
+    exGo = async () => {
+      if (!exB) return;
+      const id = exB.id,
+        q = exB.q,
+        r = await exCall('ex_buy', { p_id: id, p_qty: q }, '购买成功');
+      if (r) exX();
+    };
+    function listRows(arr) {
+      return arr
+        .map(
+          (x) =>
+            `<div class=xrow><div><b>${iname(x)}</b><br><span class=m>${esc(x.seller || '')} · 剩 ${f(x.qty)} · ${uname(x)} <b>${f(x.price)} ${cname(x.cur)}</b></span></div>${x.seller == me.username ? '<span class=m>我的</span>' : `<button style="flex:none;margin:0" onclick="exOpen(${x.id})">购买</button>`}</div>`,
+        )
+        .join('');
+    }
+    V.e = () => {
+      const sub = [
+        ['b', '🛒 市场'],
+        ['s', '🏷️ 我要卖'],
+        ['m', '📋 我的挂单'],
+        ['r', '🧾 成交'],
+      ];
+      let body = '';
+      if (exT == 'b') {
+        const fl2 = [
+            ['all', '全部'],
+            ['frag', '🧩碎片'],
+            ['dia', '💎钻石'],
+            ['gold', '💰金币'],
+          ],
+          arr = EXO.filter((x) => exF == 'all' || x.item == exF)
+            .slice()
+            .sort((a, b) =>
+              a.item < b.item
+                ? -1
+                : a.item > b.item
+                  ? 1
+                  : (a.fam || '') < (b.fam || '')
+                    ? -1
+                    : (a.fam || '') > (b.fam || '')
+                      ? 1
+                      : (a.fno || 0) - (b.fno || 0) || a.price - b.price,
+            );
+        body = `<div class=c><div style="display:flex;flex-wrap:wrap">${fl2.map(([k, n]) => `<button class="chip ${exF == k ? 'on' : 'off'}" onclick="exFil('${k}')">${n}</button>`).join('')}</div>${listRows(arr) || '<p class=m>暂时没有挂单，去「我要卖」发布第一个吧</p>'}</div>`;
+      } else if (exT == 's') {
+        const s = exSel,
+          cur = s.item == 'gold' ? 'dia' : s.item == 'dia' ? 'gold' : s.cur,
+          ownN = s.item == 'frag' ? own(s.fam, s.fno) : s.item == 'dia' ? me.diamonds : Math.floor(me.cash / 1e4);
+        body = `<div class=c><b>发布挂单</b><p class=m>挂单后物品会先托管，成交前可随时撤单退回。成交时你收入的 2% 作为手续费。最多同时挂 20 个单。</p>
+    <div style="display:flex;flex-wrap:wrap">${[
+          ['frag', '🧩 碎片'],
+          ['dia', '💎 钻石'],
+          ['gold', '💰 金币'],
+        ]
+          .map(([k, n]) => `<button class="chip ${s.item == k ? 'on' : 'off'}" onclick="exSet('item','${k}')">${n}</button>`)
+          .join('')}</div>
+    ${s.item == 'frag' ? `<select onchange="exSet('fam',this.value)" style="width:100%;padding:9px;border-radius:8px;margin:4px 0">${FAMS.map((fm) => `<option value="${fm}" ${fm == s.fam ? 'selected' : ''}>${fic(fm)} ${fl(fm)}</option>`).join('')}</select><div style="display:flex;flex-wrap:wrap">${[1, 2, 3].map((i) => `<button class="chip ${s.fno == i ? 'on' : 'off'}" onclick="exSet('fno',${i})">${i}号 ×${own(s.fam, i)}</button>`).join('')}</div>` : ''}
+    <p class=m>你可卖：${f(ownN)} ${s.item == 'gold' ? '手（1手=10,000金币）' : s.item == 'dia' ? '个钻石' : '张'}</p>
+    <input id=exq type=number inputmode=numeric min=1 placeholder="数量${s.item == 'gold' ? '（手）' : ''}" value="${esc(s.qty)}" oninput="exSel.qty=this.value;exPrev()">
+    <input id=exp type=number inputmode=numeric min=1 placeholder="单价（${uname({ item: s.item })}多少${cname(cur)}）" value="${esc(s.price)}" oninput="exSel.price=this.value;exPrev()">
+    ${
+      s.item == 'frag'
+        ? `<div style="display:flex;flex-wrap:wrap"><span class=m style="margin-right:8px;align-self:center">收款方式</span>${[
+            ['gold', '金币'],
+            ['dia', '💎钻石'],
+          ]
+            .map(([k, n]) => `<button class="chip ${s.cur == k ? 'on' : 'off'}" onclick="exSet('cur','${k}')">${n}</button>`)
+            .join('')}</div>`
+        : `<p class=m>${s.item == 'gold' ? '金币只能换钻石' : '钻石只能换金币'}</p>`
+    }
+    <p id=exTot class=m>填写数量和单价后显示总价</p><button class=bu style="width:100%" onclick="exList()">发布挂单</button></div>`;
+      } else if (exT == 'm') {
+        body = `<div class=c><b>我的挂单</b>${EXM.map((x) => `<div class=xrow><div><b>${iname(x)}</b><br><span class=m>${x.status == 'open' ? '剩 ' + f(x.qty) : x.status == 'sold' ? '✅ 已售完' : '已撤单'} · ${uname(x)} ${f(x.price)} ${cname(x.cur)}</span></div>${x.status == 'open' ? `<button class=off style="flex:none;margin:0" onclick="exCancel(${x.id})">撤单</button>` : ''}</div>`).join('') || '<p class=m>你还没有挂单</p>'}</div>`;
+      } else {
+        body = `<div class=c><b>最近成交</b>${EXR.map((x) => `<div class=xrow><div><b>${iname(x)}</b> ×${f(x.qty)}<br><span class=m>${uname(x)} ${f(x.price)} ${cname(x.cur)} · ${tm(x.created_at)}</span></div>${x.bought ? '<span class=u>买入</span>' : x.sold ? '<span class=d>卖出</span>' : ''}</div>`).join('') || '<p class=m>暂无成交</p>'}</div>`;
+      }
+      return (
+        `<div class=c><b>🔄 交易所</b> <span class=m>💵 $${f(me.cash)} · 💎 ${f(me.diamonds)}</span><div style="display:flex;flex-wrap:wrap;margin-top:6px">${sub.map(([k, n]) => `<button class="chip ${exT == k ? 'on' : 'off'}" onclick="exTab('${k}')">${n}</button>`).join('')}</div></div>` +
+        body
+      );
+    };
+    
+    /* ---------- 14. 家园 ---------- */
+    const HS = [
+      {
+        id: 'ny',
+        n: '新年',
+        p: 300,
+        bg: 'linear-gradient(#7f1d1d,#b91c1c 55%,#92400e 55%,#78350f)',
+        em: ['🧧', '🏮', '🎆', '🧨', '🐉'],
+        mo: 'u',
+      },
+      {
+        id: 'xm',
+        n: '圣诞节',
+        p: 300,
+        bg: 'linear-gradient(#0b1d3a,#1e3a5f 55%,#e8f1f8 55%,#cfe0ee)',
+        em: ['❄️', '🎄', '🎁', '⛄', '🔔'],
+        mo: 'd',
+      },
+      {
+        id: 'ea',
+        n: '复活节',
+        p: 350,
+        bg: 'linear-gradient(#fde7f3,#dbeafe 55%,#86efac 55%,#4ade80)',
+        em: ['🐰', '🥚', '🌷', '🐣', '🌸'],
+        mo: 'f',
+      },
+      {
+        id: 'tg',
+        n: '感恩节',
+        p: 350,
+        bg: 'linear-gradient(#fcd9a4,#f59e0b 55%,#b45309 55%,#92400e)',
+        em: ['🍂', '🦃', '🍁', '🌽', '🥧'],
+        mo: 'd',
+      },
+      {
+        id: 'hw',
+        n: 'Halloween',
+        p: 400,
+        bg: 'linear-gradient(#1a0b2e,#4c1d95 55%,#2b1b3d 55%,#1a1025)',
+        em: ['🎃', '🦇', '👻', '🕸️', '🕯️'],
+        mo: 'f',
+      },
+      {
+        id: 'mn',
+        n: '豪宅',
+        p: 800,
+        bg: 'linear-gradient(#e0e7ff,#f5f3ff 55%,#d6d3d1 55%,#a8a29e)',
+        em: ['💎', '✨', '🍾', '👑', '🥂'],
+        mo: 'u',
+      },
+    ];
+    const HSM = { h0: { id: 'h0', n: '默认草地', p: 0, bg: 'linear-gradient(#7ec8ff,#bfe6ff 55%,#8fc26b 55%,#7fae6a)', em: [], mo: 'u' } };
+    HS.forEach((h) => (HSM[h.id] = h));
+    
+    let CH = { g: 'm', sk: '#f2c9a5', hs: 0, hc: '#3b2314', ts: 0, tc: '#3b82f6', bc: '#334155' };
+    function chr(d) {
+      const s = d.sk,
+        t = d.tc,
+        b = d.bc,
+        hc = d.hc,
+        L = d.ts == 0 ? 12 : 24;
+      let o = `<svg viewBox="0 0 60 100" width="100%"><defs><radialGradient id="hl" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient></defs><ellipse cx="30" cy="95" rx="18" ry="4" fill="#0005"/>`;
+      if (d.hs == 1) o += `<rect x="13" y="18" width="34" height="36" rx="12" fill="${hc}"/>`;
+      if (d.hs == 3) o += `<circle cx="30" cy="8" r="7" fill="${hc}"/>`;
+      o += `<rect x="20" y="66" width="8" height="24" rx="3" fill="${b}"/><rect x="32" y="66" width="8" height="24" rx="3" fill="${sh(b, 0.72)}"/><ellipse cx="24" cy="91" rx="6.5" ry="3" fill="#222"/><ellipse cx="36" cy="91" rx="6.5" ry="3" fill="#222"/>`;
+      o += `<rect x="9" y="42" width="8" height="27" rx="4" fill="${s}"/><rect x="43" y="42" width="8" height="27" rx="4" fill="${sh(s, 0.82)}"/>`;
+      o += `<rect x="17" y="40" width="26" height="30" rx="8" fill="${t}"/><rect x="31" y="40" width="12" height="30" rx="6" fill="#0003"/>`;
+      if (d.ts == 2) o += `<path d="M16 60L44 60L50 84L10 84Z" fill="${t}"/><path d="M30 60L44 60L50 84L30 84Z" fill="#0003"/>`;
+      if (d.ts == 1)
+        o += `<rect x="29.3" y="42" width="1.6" height="28" fill="${sh(t, 0.55)}"/><path d="M24 40L30 47L36 40Z" fill="${sh(t, 1.25)}"/>`;
+      o += `<rect x="9" y="42" width="8" height="${L}" rx="4" fill="${t}"/><rect x="43" y="42" width="8" height="${L}" rx="4" fill="${sh(t, 0.72)}"/>`;
+      o += `<circle cx="30" cy="26" r="15" fill="${s}"/><circle cx="30" cy="26" r="15" fill="url(#hl)"/><circle cx="25" cy="27" r="1.8" fill="#222"/><circle cx="35" cy="27" r="1.8" fill="#222"/><circle cx="21.5" cy="31" r="2" fill="#f66" opacity=".35"/><circle cx="38.5" cy="31" r="2" fill="#f66" opacity=".35"/><path d="M26 33Q30 36 34 33" stroke="#a33" fill="none" stroke-width="1.2"/>`;
+      o +=
+        d.hs == 2
+          ? `<path d="M15 26L16 10L22 17L27 6L32 16L38 6L41 17L45 10L45 26Q40 17 30 17Q20 17 15 26Z" fill="${hc}"/>`
+          : `<path d="M15 27Q15 8 30 8Q45 8 45 27Q40 17 30 17Q20 17 15 27Z" fill="${hc}"/>`;
+      return o + '</svg>';
+    }
+    const SW = (k, a) =>
+        a
+          .map(
+            (c) =>
+              `<button onclick="CH.${k}='${c}';cr()" style="background:${c};width:30px;height:30px;padding:0;margin:3px;border:3px solid ${CH[k] == c ? '#fff' : 'transparent'}"></button>`,
+          )
+          .join(''),
+      OP = (k, a) =>
+        `<div class=r>${a.map((n, i) => `<button class="${CH[k] == i ? 'on' : 'off'}" onclick="CH.${k}=${i};cr()">${n}</button>`).join('')}</div>`;
+    function cr() {
+      $('hm').innerHTML = `<div class=c><b>创建你的角色</b><div style="width:130px;margin:6px auto">${chr(CH)}</div>
+    <div class=m>性别</div><div class=r><button class="${CH.g == 'm' ? 'on' : 'off'}" onclick="CH.g='m';CH.hs=0;cr()">男</button><button class="${CH.g == 'f' ? 'on' : 'off'}" onclick="CH.g='f';CH.hs=1;CH.ts=2;cr()">女</button></div>
+    <div class=m>发型</div>${OP('hs', ['短发', '长发', '刺猬头', '丸子头'])}<div class=m>发色</div>${SW('hc', ['#3b2314', '#111111', '#c9a227', '#b5522b', '#8e44ad', '#2b6cb0'])}
+    <div class=m>肤色</div>${SW('sk', ['#fde0c8', '#f2c9a5', '#d9a273', '#8d5a3b'])}
+    <div class=m>衣服款式</div>${OP('ts', ['T恤', '外套', '连衣裙'])}<div class=m>衣服颜色</div>${SW('tc', ['#3b82f6', '#ef4444', '#22c55e', '#f59e0b', '#ec4899', '#8b5cf6', '#f1f5f9', '#111827'])}
+    <div class=m>裤子颜色</div>${SW('bc', ['#334155', '#111827', '#1e3a8a', '#78350f', '#e5e7eb', '#9d174d'])}
+    <button style="width:100%" onclick="svc()">保存角色，进入家园</button></div>`;
+    }
+    async function svc() {
+      const r = await sb.rpc('save_character', { p_data: CH });
+      if (r.error) return msg(r.error.message);
+      home(me.username);
+    }
+    
+    function hx() {
+      $('hm').style.display = 'none';
+    }
+    
+    const nb = (s) => {
+      let n = 0;
+      return s.replace(/<polygon[^>]*\/>/g, (m) => (++n <= 3 ? '' : m));
+    }; // 去掉资产自带的草地底座
+    const SLOT = {
+      house: 'left:33%;bottom:20%;width:36%;z-index:1',
+      shop: 'left:66%;bottom:18%;width:31%;z-index:1',
+      car: 'left:42%;bottom:2%;width:30%;z-index:3',
+    };
+    function sceneH(d, cfg) {
+      const sk = HSM[cfg.skin] || HSM.h0;
+      return `<div style="--H:280px;position:relative;height:280px;border-radius:16px;overflow:hidden;background:${sk.bg}">${fxh(sk, 14, 18)}<div style="position:absolute;left:3%;bottom:10px;width:30%;z-index:2">${d.char ? chr(d.char) : ''}</div>${[
+        'house',
+        'shop',
+        'car',
+      ]
+        .map((k) => {
+          const c = CAT.find((x) => x.id == cfg[k]);
+          return c ? `<div style="position:absolute;${SLOT[k]};filter:drop-shadow(0 6px 4px #0005)">${nb(art(c))}</div>` : '';
+        })
+        .join('')}</div>`;
+    }
+    async function home(n) {
+      const m = $('hm');
+      m.style.display = 'block';
+      m.innerHTML = '<div class=c>加载中…</div>';
+      const [a, b, vp] = await Promise.all([
+        sb.rpc('get_home', { p_username: n }),
+        sb.rpc('get_home_cfg', { p_username: n }),
+        sb.rpc('get_vip', { p_username: n }),
+      ]);
+      if (a.error || !a.data) {
+        $('hm').innerHTML =
+          `<div class=c>读取失败：${a.error ? esc(a.error.message) : '找不到该玩家'}</div><button class=off onclick=hx()>关闭</button>`;
+        return;
+      }
+      const d = a.data,
+        cfg = Object.assign({ skin: 'h0', owned: [], house: null, shop: null, car: null }, b.data || {});
+      if (!d.char && n == me.username) {
+        cr();
+        return;
+      }
+      HV = { n, d, cfg, vip: Math.max(0, Math.min(10, +(vp && vp.data) || 0)) };
+      rh();
+    }
+    function rh() {
+      const { n, d, cfg, vip } = HV,
+        mine = n == me.username,
+        A2 = d.assets || [],
+        cnt = A2.reduce((s, a) => s + a.n, 0),
+        own = ['h0'].concat(cfg.owned || []),
+        kinds = [
+          ['car', '🚗 汽车'],
+          ['house', '🏠 房子'],
+          ['shop', '🏪 商铺'],
+        ],
+        item = (a) => CAT.find((x) => x.id == a.item_id);
+      $('hm').innerHTML =
+        `<div class=r style="margin-bottom:6px"><b class=big style="flex:1">🏡 ${esc(n)} 的家园</b><button class=off style="flex:none" onclick=hx()>✕ 关闭</button></div>${sceneH(d, cfg)}
+    <div class=c style="margin-top:8px"><div class=r><div style="flex:none;width:72px">${vipb(vip, 72)}</div><div style="flex:1"><b class=big>${esc(n)}</b><br><b>${vn(vip)}</b> <span class=m>· 资产 ${cnt} 件</span></div>${mine ? '<button style="flex:none;padding:5px 10px" onclick="hChar()">修改角色</button>' : ''}</div></div>` +
+        (mine
+          ? `<div class=c><b>🖼️ 家园背景</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${own.map((k) => `<button class="${cfg.skin == k ? 'on' : 'off'}" style="margin:0" onclick="hSet({skin:'${k}'})">${(HSM[k] || { n: k }).n}</button>`).join('')}</div><p class=m>想要更多背景？到「商城」用钻石购买家园皮肤。</p></div>
+    <div class=c><b>🎨 装扮家园</b><p class=m>点击你的资产放进家园，每种类型放一件；人物固定在左边，资产在中右侧。</p>${kinds
+              .map(([k, t]) => {
+                const items = A2.filter((a) => {
+                  const c = item(a);
+                  return c && c.kind == k;
+                });
+                return `<div style="margin:8px 0"><b>${t}</b>${cfg[k] ? ` <button class=off style="padding:3px 8px;margin:0 0 0 6px" onclick="hSet({${k}:null})">卸下</button>` : ''}<div style="display:flex;gap:6px;overflow-x:auto;padding:4px 0">${
+                  items
+                    .map((a) => {
+                      const c = item(a);
+                      return `<div onclick="hSet({${k}:${a.item_id}})" style="flex:none;width:92px;text-align:center;padding:4px;border-radius:10px;border:2px solid ${cfg[k] == a.item_id ? 'var(--ac)' : 'transparent'};background:#8881">${art(c)}<div class=m>${esc(c.name)}${a.n > 1 ? ' ×' + a.n : ''}</div></div>`;
+                    })
+                    .join('') || '<span class=m>还没有这类资产，去「资产」页购买</span>'
+                }</div></div>`;
+              })
+              .join('')}</div>`
+          : `<div class=g>${
+              A2.map((a) => {
+                const c = item(a);
+                return c ? `<div class=c style="padding:6px">${art(c)}<b>${esc(c.name)}</b>${a.n > 1 ? ' ×' + a.n : ''}</div>` : '';
+              }).join('') || '<div class=c>还没有资产</div>'
+            }</div>`);
+    }
+    hSet = (ch) => {
+      const c = Object.assign({}, HV.cfg, ch);
+      return rp('set_home', { p_skin: c.skin || 'h0', p_house: nz(c.house), p_shop: nz(c.shop), p_car: nz(c.car) }, '已更新').then(() =>
+        home(me.username),
+      );
+    };
+    hChar = () => {
+      Object.assign(CH, HV.d.char || {});
+      cr();
+    };
+    
+    /* ---------- 15. 自动买卖 ---------- */
+    function arLoad() {
+      if (me && ARu != me.id) {
+        ARu = me.id;
+        AR = LS.g('ar_' + me.id, []);
+        CR = LS.g('cr_' + me.id, {});
+      }
+    }
+    const arLab = (r) => {
+      const q = r.qty ? r.qty + '股' : '全部';
+      return r.k == 'tr'
+        ? `${r.sym} 移动止损：从最高 $${f(r.peak, 2)} 回落${r.pct}% → 卖出${q}`
+        : `${r.sym} 价格${r.cond == 'le' ? '≤' : '≥'}$${f(r.price, 2)} → ${r.side == 'sell' ? '卖出' : '买入'}${q}`;
+    };
+    function arPx() {
+      const s = $('ar_s');
+      if (!s) return;
+      const h = HD[s.value];
+      $('ar_c').textContent = '$' + f(px(s.value), 2);
+      $('ar_h').textContent = h ? h.qty + ' 股' : '无';
+    }
+    function arTy() {
+      const t = $('ar_t').value;
+      $('ar_p').placeholder = t == 'tr' ? '回落百分比，如 5 表示回落5%' : '触发价格';
+      $('ar_q').placeholder = t == 'bd' || t == 'bu' ? '买入数量（必填）' : '卖出数量（留空=全部）';
+    }
+    function arAdd() {
+      arLoad();
+      const sym = $('ar_s').value,
+        t = $('ar_t').value,
+        v = +$('ar_p').value,
+        q = Math.floor(+$('ar_q').value || 0),
+        p = px(sym);
+      if (!(v > 0)) return msg('请输入触发价或百分比');
+      if ((t == 'bd' || t == 'bu') && q < 1) return msg('买入需填写数量');
+      const r = { id: Date.now(), sym, qty: q };
+      if (t == 'tr') {
+        if (v >= 100) return msg('回落百分比需小于100');
+        Object.assign(r, { k: 'tr', side: 'sell', pct: v, peak: p });
+      } else {
+        const cond = t == 'sl' || t == 'bd' ? 'le' : 'ge';
+        if (cond == 'le' && v >= p) return msg('触发价需低于现价');
+        if (cond == 'ge' && v <= p) return msg('触发价需高于现价');
+        Object.assign(r, { k: 'p', side: t == 'sl' || t == 'tp' ? 'sell' : 'buy', cond, price: v });
+      }
+      AR.push(r);
+      LS.s('ar_' + me.id, AR);
+      sfx('ok');
+      msg('自动单已添加');
+      R();
+    }
+    function arQ(pct) {
+      arLoad();
+      const sym = $('ar_s').value,
+        h = HD[sym];
+      if (!h || !h.qty) return msg('没有持仓');
+      const p = px(sym);
+      AR.push({
+        id: Date.now(),
+        sym,
+        qty: 0,
+        k: 'p',
+        side: 'sell',
+        cond: pct < 0 ? 'le' : 'ge',
+        price: Math.round(p * (1 + pct / 100) * 100) / 100,
+      });
+      LS.s('ar_' + me.id, AR);
+      sfx('ok');
+      msg(pct < 0 ? '止损单已添加' : '止盈单已添加');
+      R();
+    }
+    function arDel(id) {
+      AR = AR.filter((a) => a.id != id);
+      LS.s('ar_' + me.id, AR);
+      R();
+    }
+    function crSet(id) {
+      arLoad();
+      const sl = +$('csl' + id).value || 0,
+        tp = +$('ctp' + id).value || 0;
+      if (sl < 0 || sl >= 100) return msg('止损亏损需在 0-99 之间');
+      if (tp < 0) return msg('止盈需大于0');
+      if (!sl && !tp) delete CR[id];
+      else CR[id] = { sl, tp };
+      LS.s('cr_' + me.id, CR);
+      sfx('ok');
+      msg(sl || tp ? '合约止损止盈已设置' : '已取消');
+      R();
+    }
+    V.t = () => {
+      arLoad();
+      const op = CT.filter((c) => c.status == 'open'),
+        ty = [
+          ['sl', '🛑 止损卖出（价格≤触发价）'],
+          ['tp', '🎯 止盈卖出（价格≥触发价）'],
+          ['bd', '📉 低价买入（价格≤触发价）'],
+          ['bu', '📈 突破买入（价格≥触发价）'],
+          ['tr', '🪢 移动止损（从最高点回落X%）'],
+        ];
+      return `<div class=c><b>🤖 自动买卖</b><p class=m>⚠️ 仅在本页面保持打开时才会执行（每3秒检查一次）。关闭网页或锁屏期间不会触发；新闻造成价格瞬间跳变时，可能以更差的价格成交。</p>
+    <select id=ar_s onchange="arPx()">${ST.map((s) => `<option value="${s.symbol}" ${s.symbol == sel ? 'selected' : ''}>${s.symbol} ${s.name}</option>`).join('')}</select>
+    <div class=m>现价 <b id=ar_c></b> · 持有 <span id=ar_h></span></div>
+    <select id=ar_t onchange="arTy()">${ty.map((t) => `<option value="${t[0]}">${t[1]}</option>`).join('')}</select>
+    <input id=ar_p type=number step=any placeholder="触发价格"><input id=ar_q type=number placeholder="卖出数量（留空=全部）">
+    <button style="width:100%" onclick=arAdd()>添加自动单</button>
+    <div class=m style="margin-top:6px">一键设置（对所选股票的全部持仓，相对现价）：</div>
+    <div class=r><button class=bd onclick="arQ(-5)">止损−5%</button><button class=bd onclick="arQ(-10)">止损−10%</button><button class=bu onclick="arQ(10)">止盈+10%</button><button class=bu onclick="arQ(20)">止盈+20%</button></div>
+    <p class=m>同一只股票的“全部卖出”类自动单，其中一个触发后，其余的会一并取消。</p></div>
+    <div class="c"><b>生效中的自动单</b><table>${AR.map((r) => `<tr><td>${arLab(r)}<td><button class=off onclick="arDel(${r.id})" style="padding:4px 8px;margin:0">删除</button></tr>`).join('') || '<tr><td>暂无</tr>'}</table></div>
+    <div class=c><b>⚡ 合约止损 / 止盈</b><p class=m>按「占保证金的盈亏%」触发。例：止损填50 = 亏掉保证金50%时自动平仓；止盈填100 = 赚到100%时平仓。高杠杆价格波动很小就会爆仓，止损请设得比爆仓线更近。</p>${
+        op
+          .map((c) => {
+            const r = CR[c.id] || {};
+            return `<div style="border-top:1px solid #8882;padding:6px 0"><b>${c.symbol}</b> <span class="${c.side == 'long' ? 'u' : 'd'}">${c.side == 'long' ? '多' : '空'}${c.lev}x</span> <span id="cg${c.id}"></span><div class=r><input id="csl${c.id}" type=number placeholder="止损亏%" value="${r.sl || ''}"><input id="ctp${c.id}" type=number placeholder="止盈赚%" value="${r.tp || ''}"><button onclick="crSet(${c.id})">设置</button></div></div>`;
+          })
+          .join('') || '<p class=m>暂无持仓合约</p>'
+      }</div>`;
+    };
+    function tUpd() {
+      arPx();
+      CT.filter((c) => c.status == 'open').forEach((c) => {
+        const e = $('cg' + c.id);
+        if (!e) return;
+        const g = c.lev * (c.side == 'long' ? 1 : -1) * (px(c.symbol) / c.entry - 1) * 100;
+        e.textContent = (g >= 0 ? '+' : '') + f(g, 1) + '%';
+        e.className = g >= 0 ? 'u' : 'd';
+      });
+    }
+    async function auto() {
+      if (!me || ARb || !ST.length) return 0;
+      ARb = 1;
+      let ex = 0;
+      try {
+        arLoad();
+        const op = CT.filter((c) => c.status == 'open');
+        let d = 0;
+        for (const k of Object.keys(CR))
+          if (!op.find((c) => c.id == k)) {
+            delete CR[k];
+            d = 1;
+          }
+        if (d) LS.s('cr_' + me.id, CR);
+        for (const c of op) {
+          const r = CR[c.id];
+          if (!r) continue;
+          const g = c.lev * (c.side == 'long' ? 1 : -1) * (px(c.symbol) / c.entry - 1) * 100;
+          if ((r.sl && g <= -r.sl) || (r.tp && g >= r.tp)) {
+            delete CR[c.id];
+            LS.s('cr_' + me.id, CR);
+            const x = await sb.rpc('close_contract', { p_id: c.id });
+            if (x.error) {
+              sfx('err');
+              msg(er(x.error));
+            } else {
+              ex = 1;
+              sfx('auto');
+              msg(`⚡ 合约自动${g >= 0 ? '止盈' : '止损'}平仓 ${c.symbol} ${f(g, 1)}%`);
+            }
+          }
+        }
+        let dirty = 0;
+        for (const r of AR.slice()) {
+          if (!AR.find((a) => a.id == r.id)) continue;
+          const p = px(r.sym);
+          if (!p) continue;
+          let hit;
+          if (r.k == 'tr') {
+            if (p > r.peak) {
+              r.peak = p;
+              dirty = 1;
+            }
+            hit = p <= r.peak * (1 - r.pct / 100);
+          } else hit = r.cond == 'le' ? p <= r.price : p >= r.price;
+          if (!hit) continue;
+          const h = HD[r.sym];
+          let q = r.qty;
+          if (r.side == 'sell') {
+            const have = h ? h.qty : 0;
+            if (!q || q > have) q = have;
+            if (!r.qty) AR = AR.filter((a) => !(a.sym == r.sym && a.side == 'sell' && !a.qty));
+          } else {
+            q = Math.min(q, Math.floor(me.cash / p));
+            AR = AR.filter((a) => a.id != r.id);
+          }
+          dirty = 1;
+          if (!(q > 0)) {
+            sfx('err');
+            msg('⚠️ 自动单未执行（' + r.sym + (r.side == 'sell' ? '无持仓' : '资金不足') + '）');
+            continue;
+          }
+          const x = await sb.rpc('trade', { p_symbol: r.sym, p_side: r.side, p_qty: q });
+          if (x.error) {
+            sfx('err');
+            msg(er(x.error));
+          } else {
+            ex = 1;
+            if (r.side == 'buy') me.cash -= q * p;
+            sfx('auto');
+            msg(`⚡ 自动${r.side == 'sell' ? '卖出' : '买入'} ${r.sym} ${q}股 @${f(p, 2)}`);
+          }
+        }
+        if (dirty) LS.s('ar_' + me.id, AR);
+      } finally {
+        ARb = 0;
+      }
+      return ex;
+    }
+    
+    /* ---------- 16. 音效与音乐 ---------- */
+    let AC = null,
+      GEN = null,
+      MG = 0,
+      sfxOn = LS.g('sfx', 1),
+      musOn = LS.g('mus', 0),
+      vol = LS.g('vol', 0.6),
+      mvol = LS.g('mvol', 0.4),
+      msrc = LS.g('msrc', 'gen'),
+      mfile = null,
+      mfurl = '',
+      AR = [],
+      CR = {},
+      ARu = null,
+      ARb = 0,
+      LQ = null;
+    const AU = new Audio();
+    AU.loop = true;
+    // ---- 音效（WebAudio 合成，无需音频文件）----
+    function ac() {
+      if (!AC) {
+        const C = window.AudioContext || window.webkitAudioContext;
+        if (!C) return null;
+        AC = new C();
+      }
+      if (AC.state == 'suspended') AC.resume();
+      return AC;
+    }
+    function tn(fr, t0, d, type, g) {
+      const a = ac();
+      if (!a) return;
+      const o = a.createOscillator(),
+        G = a.createGain(),
+        s = a.currentTime + t0;
+      o.type = type || 'sine';
+      o.frequency.value = fr;
+      G.gain.setValueAtTime(0, s);
+      G.gain.linearRampToValueAtTime(g * vol, s + 0.01);
+      G.gain.exponentialRampToValueAtTime(0.0001, s + d);
+      o.connect(G);
+      G.connect(a.destination);
+      o.start(s);
+      o.stop(s + d + 0.05);
+    }
+    const SF = {
+      buy() {
+        tn(988, 0, 0.09, 'square', 0.12);
+        tn(1319, 0.09, 0.3, 'square', 0.12);
+      },
+      sell() {
+        [1319, 1568, 2093].forEach((q, i) => tn(q, i * 0.07, 0.14, 'triangle', 0.25));
+        tn(2637, 0.22, 0.4, 'sine', 0.15);
+      },
+      ex() {
+        [1047, 1319, 1568, 2093, 2637, 3136].forEach((q, i) => tn(q, i * 0.07, 0.35, 'sine', 0.22));
+        for (let i = 0; i < 10; i++) tn(1800 + Math.random() * 1800, 0.5 + i * 0.06, 0.12, 'triangle', 0.12);
+      },
+      claim() {
+        [523, 659, 784, 1047].forEach((q, i) => tn(q, i * 0.12, 0.3, 'square', 0.1));
+        tn(1047, 0.5, 0.6, 'triangle', 0.2);
+      },
+      ok() {
+        tn(880, 0, 0.12, 'sine', 0.2);
+      },
+      err() {
+        tn(180, 0, 0.25, 'sawtooth', 0.15);
+        tn(140, 0.12, 0.3, 'sawtooth', 0.15);
+      },
+      news() {
+        [880, 660, 880, 660].forEach((q, i) => tn(q, i * 0.14, 0.12, 'square', 0.1));
+      },
+      boom() {
+        tn(110, 0, 0.6, 'sawtooth', 0.3);
+        tn(70, 0.08, 0.8, 'square', 0.25);
+      },
+      auto() {
+        tn(784, 0, 0.1, 'triangle', 0.25);
+        tn(988, 0.1, 0.1, 'triangle', 0.25);
+        tn(1319, 0.2, 0.25, 'triangle', 0.25);
+      },
+      drop() {
+        [1568, 2093, 2637, 3136].forEach((q, i) => tn(q, i * 0.08, 0.25, 'sine', 0.2));
+        tn(1047, 0.35, 0.5, 'triangle', 0.18);
+      },
+      click() {
+        tn(700, 0, 0.03, 'square', 0.04);
+      },
+    };
+    function sfx(n, force) {
+      if (!sfxOn && !force) return;
+      try {
+        (SF[n] || SF.ok)();
+      } catch (e) {}
+    }
+    
+    document.addEventListener('click', (e) => {
+      if (e.target.closest && e.target.closest('button')) sfx('click');
+    });
+    // ---- 背景音乐：内置轻音乐（合成）或上传自己的音乐（存在本机浏览器）----
+    const IDB = {
+      o() {
+        return new Promise((ok, no) => {
+          try {
+            const q = indexedDB.open('stockgame', 1);
+            q.onupgradeneeded = () => q.result.createObjectStore('k');
+            q.onsuccess = () => ok(q.result);
+            q.onerror = () => no(q.error);
+          } catch (e) {
+            no(e);
+          }
+        });
+      },
+      async get(k) {
+        try {
+          const d = await this.o();
+          return await new Promise((r) => {
+            const q = d.transaction('k').objectStore('k').get(k);
+            q.onsuccess = () => r(q.result);
+            q.onerror = () => r(null);
+          });
+        } catch (e) {
+          return null;
+        }
+      },
+      async set(k, v) {
+        try {
+          const d = await this.o();
+          return await new Promise((r) => {
+            const t = d.transaction('k', 'readwrite');
+            t.objectStore('k').put(v, k);
+            t.oncomplete = () => r(1);
+            t.onerror = () => r(0);
+            t.onabort = () => r(0);
+          });
+        } catch (e) {
+          return 0;
+        }
+      },
+    };
+    function genStart() {
+      const a = ac();
+      if (!a || GEN) return;
+      const mg = a.createGain();
+      mg.gain.value = 0.35 * mvol;
+      mg.connect(a.destination);
+      const ch = [
+          [220, 261.63, 329.63],
+          [174.61, 220, 261.63],
+          [130.81, 164.81, 196],
+          [196, 246.94, 293.66],
+        ],
+        bs = [55, 43.65, 65.41, 49],
+        sp = 60 / 84 / 2;
+      let step = 0,
+        next = a.currentTime + 0.1;
+      const note = (fr, t, d, type, g) => {
+        const o = a.createOscillator(),
+          G = a.createGain();
+        o.type = type;
+        o.frequency.value = fr;
+        G.gain.setValueAtTime(0, t);
+        G.gain.linearRampToValueAtTime(g, t + 0.02);
+        G.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(G);
+        G.connect(mg);
+        o.start(t);
+        o.stop(t + d + 0.05);
+      };
+      const id = setInterval(() => {
+        while (next < a.currentTime + 0.3) {
+          const bar = Math.floor(step / 8) % 4,
+            i = step % 8,
+            c = ch[bar];
+          if (i == 0) {
+            c.forEach((q) => note(q, next, sp * 7, 'sine', 0.05));
+            note(bs[bar], next, sp * 3.5, 'triangle', 0.18);
+          }
+          if (i == 4) note(bs[bar], next, sp * 3, 'triangle', 0.12);
+          if (i % 2 == 0 || i == 3) note(c[(i >> 1) % 3] * 2, next, sp * 1.8, 'triangle', 0.07);
+          step++;
+          next += sp;
+        }
+      }, 100);
+      GEN = { id, mg };
+    }
+    function genStop() {
+      if (!GEN) return;
+      clearInterval(GEN.id);
+      GEN.mg.gain.value = 0;
+      try {
+        GEN.mg.disconnect();
+      } catch (e) {}
+      GEN = null;
+    }
+    function mbU() {
+      const b = $('mb');
+      if (b) b.textContent = musOn ? '🎵' : '🔇';
+    }
+    function musUpdate() {
+      genStop();
+      AU.pause();
+      mbU();
+      if (!musOn || !MG) return;
+      if (msrc == 'file' && mfurl) {
+        if (AU.dataset.u != mfurl) {
+          AU.src = mfurl;
+          AU.dataset.u = mfurl;
+        }
+        AU.volume = mvol;
+        AU.play().catch(() => msg('音乐无法播放，请换一个文件'));
+      } else genStart();
+    }
+    function tgM() {
+      musOn = musOn ? 0 : 1;
+      LS.s('mus', musOn);
+      MG = 1;
+      musUpdate();
+      if (tab == 'o') R();
+    }
+    function tgS() {
+      sfxOn = sfxOn ? 0 : 1;
+      LS.s('sfx', sfxOn);
+      sfx('ok');
+      R();
+    }
+    function smu(k) {
+      if (k == 'file' && !mfurl) return msg('请先上传音乐');
+      msrc = k;
+      LS.s('msrc', k);
+      if (!musOn) {
+        musOn = 1;
+        LS.s('mus', 1);
+      }
+      MG = 1;
+      musUpdate();
+      R();
+    }
+    async function upM(el) {
+      const x = el.files[0];
+      if (!x) return;
+      if (!/^audio\//.test(x.type) && !/\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(x.name)) return msg('不支持的文件类型：' + (x.type || x.name));
+      if (x.size > 300e6) return msg('文件太大（上限300MB）');
+      IDB.set('music', { blob: x, name: x.name }).then((ok) => {
+        if (!ok) msg('保存失败：本次可播放，重开后需重新上传');
+      });
+      mfile = { blob: x, name: x.name };
+      if (mfurl) URL.revokeObjectURL(mfurl);
+      mfurl = URL.createObjectURL(x);
+      msrc = 'file';
+      LS.s('msrc', 'file');
+      musOn = 1;
+      LS.s('mus', 1);
+      MG = 1;
+      musUpdate();
+      msg('已设置背景音乐');
+      R();
+    }
+    document.addEventListener('pointerdown', () => {
+      if (!MG) {
+        MG = 1;
+        ac();
+        if (musOn) musUpdate();
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        genStop();
+        AU.pause();
+      } else if (musOn && MG) musUpdate();
+    });
+    IDB.get('music').then((v) => {
+      if (v && v.blob) {
+        mfile = v;
+        mfurl = URL.createObjectURL(v.blob);
+        if (msrc == 'file') musUpdate();
+      } else if (msrc == 'file') {
+        msrc = 'gen';
+        LS.s('msrc', 'gen');
+      }
+    });
+    mbU();
+    V.o =
+      () => `<div class=c><b>🔊 音效</b> <span class=m>买入/卖出/兑换/奖励/新闻/爆仓/自动单</span><div class=r><button class="${sfxOn ? 'on' : 'off'}" onclick=tgS()>${sfxOn ? '音效：开' : '音效：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${vol}" oninput="vol=+this.value;LS.s('vol',vol)" style="padding:0"><div class=r><button class=off onclick="sfx('buy',1)">买入</button><button class=off onclick="sfx('sell',1)">卖出</button><button class=off onclick="sfx('ex',1)">兑换</button><button class=off onclick="sfx('claim',1)">奖励</button><button class=off onclick="sfx('drop',1)">碎片</button></div></div>
+    <div class=c><b>🎵 背景音乐</b><div class=r><button class="${musOn ? 'on' : 'off'}" onclick=tgM()>${musOn ? '音乐：开' : '音乐：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${mvol}" oninput="mvol=+this.value;LS.s('mvol',mvol);AU.volume=mvol;if(GEN)GEN.mg.gain.value=.35*mvol" style="padding:0"><div class=r><button class="${msrc == 'gen' ? 'on' : 'off'}" onclick="smu('gen')">内置轻音乐</button><button class="${msrc == 'file' ? 'on' : 'off'}" onclick="smu('file')">我的音乐</button></div><p class=m>当前：${msrc == 'file' && mfile ? mfile.name : '内置轻音乐'}</p><label style="display:block;text-align:center;padding:9px 12px;border-radius:8px;background:var(--ac);color:#fff;font-weight:600;margin:4px 0">📁 上传我的音乐（mp3/m4a/wav/flac，≤300MB）<input id=mf type=file accept="audio/*,.mp3,.m4a,.wav,.flac,.aac,.ogg" onchange="upM(this)" style="display:none"></label><p class=m>上传的音乐只保存在这台设备的浏览器里，不会上传到服务器；换设备需重新上传。</p></div>`;
+    
+    /* VIP 页：每日福利 + 等级/物品 + 福利一览 */
+    const vipMain = V_VIP_BASE;
+    V.v = () => {
+      const l = vlv(),
+        d = DAY[l],
+        can = l > 0 && (!me.vip_daily_at || Date.now() - new Date(me.vip_daily_at) > 864e5);
+      return (
+        `<div class=c><b>🎁 每日福利</b><p class=m>${l ? `你的等级每天可领 💎${f(d)}（每24小时一次）` : 'VIP0 暂无福利，升级到 VIP1 即可每天领钻石'}</p><button class="${can ? 'bu' : 'off'} wide" ${can ? '' : 'disabled'} onclick=vday()>${l ? (can ? '领取今日 💎' + f(d) : '今日已领取 ✓') : 'VIP1 解锁'}</button></div>` +
+        vipMain() +
+        `<div class=c><b>📋 VIP福利一览</b><p class=m>情报 = 提前知道哪些公司未来会涨跌以及持续多久（途中可能有反弹）。等级越高，能看到的持续时间越长、公司越多。SVIP1 额外有独家新闻（仅SVIP可见）；<b>碎片掉落率 = 30% + VIP×6%，SVIP1 最高 90%</b>。VIP0 只能看到持续约30分钟的新闻。</p><table><tr><th>等级<th>每日钻石<th>情报时长≤<th>公司数<th>碎片率</tr>${DAY.map((x, i) => `<tr class="${i == l ? 'on' : ''}"><td>${vn(i)}<td>${x ? '💎' + f(x) : '—'}<td>${i ? fmt(MAXM[i]) : '35分钟'}<td>${i ? TIPN[i] : '—'}<td>${30 + i * 6}%</tr>`).join('')}</table></div>`
+      );
+    };
+    
+    /* ---------- 17. 启动 ---------- */
+    (async () => {
+      ap();
+      mbU();
+      const s = (await sb.auth.getSession()).data.session;
+      if (s) start();
+      else auth();
+    })();
+  </script>
+</body>
+</html>
