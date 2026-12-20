@@ -72,6 +72,13 @@
     .bjb { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .bjb button { margin: 0; padding: 14px 4px; font-size: 16px; }
     .bjres { text-align: center; font-size: 20px; font-weight: 800; padding: 4px 0; }
+    .pks { perspective: 700px; }
+    .pk.rv { animation: pkrv .7s ease-out; }
+    .pk.rv.slow { animation: pkrvs 2s ease-in-out; }
+    @keyframes pkrv { from { transform: rotateY(90deg); } to { transform: rotateY(0); } }
+    @keyframes pkrvs { 0% { transform: rotateY(90deg); filter: brightness(.4); } 45% { transform: rotateY(60deg); filter: brightness(.7); } 80% { transform: rotateY(0) scale(1.18); filter: brightness(1.2); } 100% { transform: rotateY(0) scale(1); } }
+    .gshake { animation: gsh .45s infinite; }
+    @keyframes gsh { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg) translateY(-4px); } 75% { transform: rotate(9deg) translateY(-4px); } }
     .badge { font-size: 11px; padding: 1px 7px; border-radius: 9px; background: var(--ac); color: #fff; white-space: nowrap; }
     /* 浮层：交易面板 / 弹窗 / 通用底部面板 */
     .layer { position: fixed; inset: 0; display: none; }
@@ -777,9 +784,9 @@
           }
         });
       }
-      if (tab == 'z' && !BACbusy) {
+      if (tab == 'z' && !BACbusy && !BACplay) {
         const r2 = await sb.rpc('bac_state');
-        if (r2.data && !BACbusy) BAC = r2.data;
+        if (r2.data && !BACbusy && !BACplay) BAC = r2.data;
       }
       if (tab == 'z' && !BJbusy) {
         const r = await sb.rpc('bj_state');
@@ -874,7 +881,7 @@
     
     // 页面可见时才刷新
     setInterval(() => {
-      if (!document.hidden && me) ld();
+      if (!document.hidden && me && !BACplay) ld();
     }, 3000);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -1423,7 +1430,13 @@
       BACchip = 1000,
       BACbusy = false,
       BACanim = false,
-      CG = 'bj';
+      CG = 'bj',
+      BACplay = false,
+      BACold = null,
+      BACv = null,
+      BACrv = null,
+      BACtx = '',
+      BACts = [];
     const BAK = [
       ['player', '闲 Player', '1:1', 'bu'],
       ['banker', '庄 Banker', '0.95:1', 'bd'],
@@ -1459,37 +1472,102 @@
       CG = g;
       go('z');
     };
+    const bacFin = () => {
+      BACts.forEach(clearTimeout);
+      BACts = [];
+      if (!BACplay) return;
+      BACplay = false;
+      BACrv = null;
+      BACold = null;
+      me.cash = BAC.bal;
+      const l = BAC.last;
+      sfx(l.net > 0 ? 'claim' : l.net < 0 ? 'sell' : 'ok');
+      R(true);
+      ld('mid');
+    };
+    function bacPlay(l) {
+      BACplay = true;
+      BACv = { p: l.p.map(() => 0), b: l.b.map(() => 0) };
+      BACrv = null;
+      BACtx = '发牌中…';
+      const S = (t, side, i, v, tx, slow) =>
+        BACts.push(
+          setTimeout(() => {
+            BACv[side][i] = v;
+            BACrv = v == 2 ? { side, i, slow: !!slow } : null;
+            if (tx) BACtx = tx;
+            R(true);
+          }, t),
+        );
+      S(100, 'p', 0, 1);
+      S(350, 'b', 0, 1);
+      S(600, 'p', 1, 1);
+      S(850, 'b', 1, 1);
+      S(1700, 'p', 0, 2, '开牌：闲家第一张');
+      S(2400, 'b', 0, 2, '开牌：庄家第一张');
+      S(3100, 'p', 1, 2, '开牌：闲家第二张');
+      S(3800, 'b', 1, 2, '开牌：庄家第二张');
+      let t = 4800;
+      if (l.p.length == 3) {
+        S(t, 'p', 2, 1, '闲家补第三张牌…');
+        S(t + 1500, 'p', 2, 2, '慢慢翻开…', true);
+        t += 4200;
+      }
+      if (l.b.length == 3) {
+        S(t, 'b', 2, 1, '庄家补第三张牌…');
+        S(t + 1500, 'b', 2, 2, '慢慢翻开…', true);
+        t += 4200;
+      }
+      BACts.push(setTimeout(bacFin, t + 200));
+      R(true);
+    }
     async function bacDeal() {
-      if (BACbusy) return;
+      if (BACbusy || BACplay) return;
       if (!(bacTot() > 0)) return msg('请先下注（点上面的区域）');
       BACbusy = true;
       try {
+        BACold = BAC;
         const r = await sb.rpc('bac_deal', { p_bets: BACb });
         if (r.error) {
           sfx('err');
           msg(er(r.error));
+          BACold = null;
           return;
         }
         BAC = r.data;
-        me.cash = r.data.bal;
-        BACanim = true;
-        clearTimeout(bacDeal.t);
-        bacDeal.t = setTimeout(() => (BACanim = false), 900);
-        const l = BAC.last;
-        sfx(l.net > 0 ? 'claim' : l.net < 0 ? 'sell' : 'ok');
-        R(true);
-        ld('mid');
+        sfx('buy');
+        bacPlay(BAC.last);
       } finally {
         BACbusy = false;
       }
     }
-    const bacCards = (cs) =>
+    const bacFace = (c, cls) => {
+      const su = Math.floor(c / 13);
+      return `<div class="pk${su == 1 || su == 2 ? ' rd' : ''}${cls || ''}"><b>${RK[c % 13]}</b><i>${SU[su]}</i><u>${SU[su]}</u></div>`;
+    };
+    const bacCards = (cs, side) =>
       cs
-        .map((c) => {
-          const su = Math.floor(c / 13);
-          return `<div class="pk${su == 1 || su == 2 ? ' rd' : ''}${BACanim ? ' nw' : ''}"><b>${RK[c % 13]}</b><i>${SU[su]}</i><u>${SU[su]}</u></div>`;
+        .map((c, i) => {
+          if (!BACplay) return bacFace(c);
+          const st = BACv[side][i];
+          if (st == 0) return '';
+          if (st == 1) return '<div class="pk bk nw"></div>';
+          const r = BACrv && BACrv.side == side && BACrv.i == i;
+          return bacFace(c, r ? (BACrv.slow ? ' rv slow' : ' rv') : '');
         })
         .join('');
+    const bacT = (cs, side) => {
+      if (!BACplay) return null;
+      let t = 0,
+        n = 0;
+      cs.forEach((c, i) => {
+        if (BACv[side][i] == 2) {
+          t += c % 13 >= 9 ? 0 : (c % 13) + 1;
+          n++;
+        }
+      });
+      return n ? t % 10 : '?';
+    };
     function bacRes(l) {
       const w = l.win,
         o = [];
@@ -1508,17 +1586,17 @@
       return `<table>${o.join('')}</table>`;
     }
     V.bac = () => {
-      const B = BAC || { bal: me.cash, hist: '', rounds: 0, net_total: 0 },
-        l = B.last,
+      const B = (BACplay ? BACold : BAC) || { bal: me.cash, hist: '', rounds: 0, net_total: 0 },
+        l = BACplay ? BAC.last : B.last,
         bal = +me.cash,
         tot = bacTot();
       const WN = { P: ['闲家赢', '#60a5fa'], B: ['庄家赢', '#f87171'], T: ['和局', '#4ade80'] };
       const felt = l
         ? `<div class=felt>
-    <div class=bjr><div class=m>闲 Player <b style="color:#fff;font-size:18px">${l.pt}</b>${l.pp ? ' · 闲对' : ''}</div><div class=pks>${bacCards(l.p)}</div></div>
-    <div class=bjr><div class=m>庄 Banker <b style="color:#fff;font-size:18px">${l.bt}</b>${l.bp ? ' · 庄对' : ''}</div><div class=pks>${bacCards(l.b)}</div></div>
-    <div class=bjres style="color:${WN[l.win][1]}">${WN[l.win][0]}${l.moon ? ' 🌙月亮！' : ''}${l.sun ? ' ☀️太阳！' : ''}</div></div>
-    <div class=c><b class="${l.net > 0 ? 'u' : l.net < 0 ? 'd' : ''}">本局 ${l.net > 0 ? '赢 +' : l.net < 0 ? '输 -' : '持平 '}$${f(Math.abs(l.net))}</b>${bacRes(l)}</div>`
+    <div class=bjr><div class=m>闲 Player <b style="color:#fff;font-size:18px">${BACplay ? bacT(l.p, 'p') : l.pt}</b>${!BACplay && l.pp ? ' · 闲对' : ''}</div><div class=pks>${bacCards(l.p, 'p')}</div></div>
+    <div class=bjr><div class=m>庄 Banker <b style="color:#fff;font-size:18px">${BACplay ? bacT(l.b, 'b') : l.bt}</b>${!BACplay && l.bp ? ' · 庄对' : ''}</div><div class=pks>${bacCards(l.b, 'b')}</div></div>
+    ${BACplay ? `<div class=bjres style="color:#fde047;font-size:16px">${BACtx}</div><button class="off wide" style="margin:4px 0 8px" onclick=bacFin()>⏩ 跳过动画</button>` : `<div class=bjres style="color:${WN[l.win][1]}">${WN[l.win][0]}${l.moon ? ' 🌙月亮！' : ''}${l.sun ? ' ☀️太阳！' : ''}</div>`}</div>
+    ${BACplay ? '' : `<div class=c><b class="${l.net > 0 ? 'u' : l.net < 0 ? 'd' : ''}">本局 ${l.net > 0 ? '赢 +' : l.net < 0 ? '输 -' : '持平 '}$${f(Math.abs(l.net))}</b>${bacRes(l)}</div>`}`
         : '<div class=felt><div class=bjr style="text-align:center;opacity:.85">🌙 请下注，点下面的区域 ☀️</div></div>';
       const area = (a) =>
         `<button class="${BACb[a[0]] ? 'on' : 'off'}" style="margin:0;padding:10px 2px;line-height:1.25" onclick="bacAdd('${a[0]}')">${a[1]}<br><span class=m>${a[2]}</span><br><b>${BACb[a[0]] ? '$' + f(BACb[a[0]]) : '&nbsp;'}</b></button>`;
@@ -1542,7 +1620,7 @@
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${BAK.slice(0, 3).map(area).join('')}</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px">${BAK.slice(3).map(area).join('')}</div>
     <div class=r style="margin-top:8px"><button class=off onclick=bacClr()>清除</button><button class=off onclick=bacRep() ${l ? '' : 'disabled'}>重复上局</button></div>
-    <button class="bu wide" style="font-size:17px" onclick=bacDeal() ${tot > bal || !tot ? 'disabled' : ''}>🎴 发牌　总下注 $${f(tot)}</button></div>
+    <button class="bu wide" style="font-size:17px" onclick=bacDeal() ${BACplay || tot > bal || !tot ? 'disabled' : ''}>🎴 发牌　总下注 $${f(tot)}</button></div>
     <div class=c><b>📊 路单</b> <span class=m>🔵闲 🔴庄 🟢和（最近 ${hist.length} 局）</span>${plate}</div>
     <div class=c><details><summary><b>📖 规则</b></summary><div class=m style="line-height:1.7;margin-top:6px">
     • <b>8 副牌</b>。点数：A=1，2-9 为面值，10/J/Q/K=0，只算个位数（如 7+8=15 → 5 点）。比谁更接近 9。<br>
@@ -3258,7 +3336,9 @@
     <path d="M44 85q4 4 8 0" stroke="#111" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
     }
     const packInfo = (g) =>
-      `${g.gold ? '💰 $' + f(g.gold) + ' ' : ''}${g.diamonds ? '💎 ' + f(g.diamonds) + ' ' : ''}${(g.frags || []).length ? '🧩 ' + g.frags.map((x) => fl(x.fam) + x.no + '号×' + x.n).join('、') : ''}`;
+      g.tiers
+        ? '🎲 随机抽奖：' + g.tiers.map((t) => t.p + '%').join(' / ') + '（打开前可查看概率）'
+        : `${g.gold ? '💰 $' + f(g.gold) + ' ' : ''}${g.diamonds ? '💎 ' + f(g.diamonds) + ' ' : ''}${(g.frags || []).length ? '🧩 ' + g.frags.map((x) => fl(x.fam) + x.no + '号×' + x.n).join('、') : ''}`;
     function codeBox() {
       lpk().then(() => {
         if ($('md').querySelector('#pcode')) codeBox.draw();
@@ -3295,8 +3375,44 @@
       ld(true);
       if (tab == 'k') R(true);
     }
+    const PKC = [
+      ['#60a5fa', '普通奖'],
+      ['#a855f7', '稀有奖'],
+      ['#fbbf24', '传说大奖'],
+    ];
+    function pkGui(g) {
+      modal(`<div class=sheet style="max-width:400px;text-align:center"><div class=r><b style="flex:1;font-size:17px;text-align:left">🎁 ${esc(LANG == 'en' && g.name_en ? g.name_en : g.name)}</b><button onclick=modalX() style="flex:none;background:#8886">✕</button></div>
+    <div>${giftBox(110)}</div><p class=m>这是一个随机礼包。打开后会按下面的概率抽中其中一档奖励，结果由服务器抽取，不能反悔。</p>
+    ${g.tiers.map((t, i) => `<div class=c style="margin:6px 0;text-align:left;border-left:6px solid ${PKC[i % 3][0]}"><div class=r><b style="flex:1;color:${PKC[i % 3][0]}">${PKC[i % 3][1]}</b><b style="flex:none">${t.p}%</b></div><div style="background:#8883;border-radius:6px;height:8px;overflow:hidden;margin:4px 0"><div style="width:${Math.max(3, t.p)}%;height:100%;background:${PKC[i % 3][0]}"></div></div>💰 $${f(t.gold)}　💎 ${f(t.dia)}</div>`).join('')}
+    <button class="bu wide" style="font-size:17px" onclick="pkRoll('${esc(g.code)}')">🎁 开启礼包</button></div>`);
+    }
+    async function pkRoll(code) {
+      modal(
+        `<div class=sheet style="max-width:400px;text-align:center"><div class=gshake style="display:inline-block">${giftBox(130)}</div><h3>开启中…</h3><p class=m>好运来 🍀</p></div>`,
+      );
+      sfx('ok');
+      const t0 = Date.now(),
+        r = await sb.rpc('open_pack', { p_code: code });
+      if (r.error) {
+        modalX();
+        sfx('err');
+        return msg(er(r.error));
+      }
+      await new Promise((ok) => setTimeout(ok, Math.max(0, 1900 - (Date.now() - t0))));
+      await lpk();
+      await ld(true);
+      const g = PK.find((x) => x.code == code),
+        rs = (g && g.result) || {},
+        c = PKC[(rs.idx || 0) % 3];
+      sfx('claim');
+      modal(
+        `<div class=sheet style="max-width:400px;text-align:center;border-top:6px solid ${c[0]}"><div class=tickfx>${giftBox(120, 1)}</div><h3 style="color:${c[0]}">${rs.idx == 2 ? '🌟 ' : '🎉 '}${c[1]}！</h3><p class=big>💰 $${f(rs.gold)}<br>💎 ${f(rs.dia)}</p><p class=m>你抽中了 ${g && g.tiers ? g.tiers[rs.idx].p : ''}% 概率的奖励，金币和钻石已到账。</p><button class=wide onclick=modalX()>太棒了</button></div>`,
+      );
+      R(true);
+    }
     async function openPk(code) {
       const g = PK.find((x) => x.code == code);
+      if (g && g.tiers) return pkGui(g);
       const r = await sb.rpc('open_pack', { p_code: code });
       if (r.error) {
         sfx('err');
@@ -4564,6 +4680,27 @@
       '，金币是虚拟的，仅供娱乐。': ', coins are virtual, for fun only.',
       '每项下注 100 – 5,000,000 金币': 'Each bet must be 100 – 5,000,000 coins',
       请先下注: 'Place a bet first',
+      '发牌中…': 'Dealing…',
+      '开牌：闲家第一张': 'Flipping: Player card 1',
+      '开牌：庄家第一张': 'Flipping: Banker card 1',
+      '开牌：闲家第二张': 'Flipping: Player card 2',
+      '开牌：庄家第二张': 'Flipping: Banker card 2',
+      '闲家补第三张牌…': 'Player draws a third card…',
+      '庄家补第三张牌…': 'Banker draws a third card…',
+      '慢慢翻开…': 'Slowly revealing…',
+      '⏩ 跳过动画': '⏩ Skip animation',
+      '🎲 随机抽奖：': '🎲 Random draw: ',
+      '（打开前可查看概率）': ' (see the odds before opening)',
+      普通奖: 'Common prize',
+      稀有奖: 'Rare prize',
+      传说大奖: 'Legendary prize',
+      '这是一个随机礼包。打开后会按下面的概率抽中其中一档奖励，结果由服务器抽取，不能反悔。':
+        'This is a random pack. When opened you win one of the prizes below at the listed odds. The server draws the result and it cannot be undone.',
+      '🎁 开启礼包': '🎁 Open pack',
+      '开启中…': 'Opening…',
+      '好运来 🍀': 'Good luck 🍀',
+      你抽中了: 'You won the',
+      '概率的奖励，金币和钻石已到账。': 'chance prize. Coins and diamonds have been added.',
     };
     
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
