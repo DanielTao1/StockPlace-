@@ -1384,7 +1384,9 @@
     
     /* ---------- 标签栏 ---------- */
     /* ---------- 📅 每日签到（纽约时间，28 天循环） ---------- */
-    const CKR = (d) => ({ 7: [2e6, 100], 14: [3e6, 200], 21: [5e6, 333], 28: [8.88e6, 666] })[d] || [1e6, 0];
+    const CKR = (d) =>
+      ({ 7: [2e6, 100], 14: [3e6, 200], 21: [5e6, 333], 28: [8.88e6, 666] })[d] ||
+      (d >= 22 ? [3.69e6, 0] : d >= 15 ? [3e6, 0] : d >= 8 ? [2e6, 0] : [1e6, 0]);
     const ckW = (n) => (n >= 1e4 ? +(n / 1e4).toFixed(2) + '万' : f(n));
     async function ckLoad() {
       const r = await sb.rpc('checkin_state');
@@ -2208,10 +2210,10 @@
       const fams = (FT && FT.fams) || [],
         v = +me.vip || 0;
       if (!fams.length)
-        return `<div class=c><b>🧩 碎片产出</b><p class=m>拥有房子、商铺、汽车后，每个等级每30分钟判定一次，拥有几件该等级资产就判定几次（概率 30% + VIP×6%，最高 90%）。买一件资产就会开始产出！</p></div>`;
+        return `<div class=c><b>🧩 碎片产出</b><p class=m>拥有房子、商铺、汽车后，每个等级每10分钟判定一次，拥有几件该等级资产就判定几次（概率 30% + VIP×6%，最高 90%）。买一件资产就会开始产出！</p></div>`;
       const tot = fams.reduce((s, a) => s + a.pending.reduce((x, y) => x + y, 0), 0);
       return `<div class=c><b>🧩 碎片产出</b> <span class=m>每次掉落率 <b>${f((FT.p || 0.3) * 100, 0)}%</b>（30% + VIP${v}×6%，最高 90%）</span>
-    <p class=m>每件资产每30分钟各掷一次骰，一次可能掉多张。掉落的碎片先放在这里，<b>手动领取</b>后进入背包，集齐 1-3 号就能合成。</p>
+    <p class=m>每件资产每10分钟各掷一次骰，一次可能掉多张。掉落的碎片先放在这里，<b>手动领取</b>后进入背包，集齐 1-3 号就能合成。</p>
     ${tot ? `<button class="bu wide" onclick="claimFr()">🎁 全部领取（${tot} 张）</button>` : ''}
     ${fams
       .map((a) => {
@@ -2270,7 +2272,7 @@
           const a = (FT.fams || []).find((x) => x.fam == e.dataset.cd);
           if (a)
             e.textContent = mmss(
-              (((a.next_in - (Date.now() - FTat) / 1000) % ((FT && FT.step) || 1800)) + ((FT && FT.step) || 1800)) % ((FT && FT.step) || 1800),
+              (((a.next_in - (Date.now() - FTat) / 1000) % ((FT && FT.step) || 600)) + ((FT && FT.step) || 600)) % ((FT && FT.step) || 600),
             );
         });
     }
@@ -3713,7 +3715,7 @@
       别的玩家转给你的金币会先放在这里: 'Coins sent to you by other players wait here first',
       的控股溢价卖出你持有的全部股份: ' control premium, selling all your shares',
       的控股溢价卖出你的全部股份: ' control premium, selling all your shares',
-      每个等级每30分钟判定一次: 'Each tier is rolled every 30 minutes',
+      每个等级每10分钟判定一次: 'Each tier is rolled every 10 minutes',
       拥有几件该等级资产就判定几次: 'once per owned asset of that tier',
       每个等级每分钟都有机会掉落碎片: 'every tier has a chance to drop fragments each minute',
       上传的音乐只保存在这台设备的浏览器里: "Uploaded music is stored only in this device's browser",
@@ -3836,9 +3838,9 @@
       '只有持股51%以上的大股东才能出售公司': 'Only a holder of 51% or more can sell the company',
       持股满72小时: 'held for 72 hours',
       到账: 'credited',
-      每30分钟: 'every 30 minutes',
+      每10分钟: 'every 10 minutes',
       每次掉落率: 'Drop rate per roll',
-      每件资产每30分钟各掷一次骰: 'Each asset rolls once every 30 minutes',
+      每件资产每10分钟各掷一次骰: 'Each asset rolls once every 10 minutes',
       一次可能掉多张: 'several fragments can drop at once',
       碎片来自资产产出: 'Fragments come from asset production',
       碎片来自: 'Fragments come from',
