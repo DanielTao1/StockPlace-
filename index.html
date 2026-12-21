@@ -234,7 +234,8 @@
       GL = [],
       RW = [],
       TX = [],
-      HI = []; // 周榜 / 总榜 / 奖励 / 转账 / 交易记录
+      HI = [],
+      FL = []; // 周榜 / 总榜 / 奖励 / 转账 / 交易记录
     let CAT = [],
       MYA = []; // 资产目录 / 我的资产
     let NW = [],
@@ -758,6 +759,8 @@
       if (tab == 'x') {
         const r = await sb.from('transfers').select('*').order('created_at', { ascending: false }).limit(50);
         TX = r.data || [];
+        const fl = await sb.rpc('friend_list');
+        FL = fl.data || [];
       }
       if (tab == 'n') {
         const r = await sb.from('news').select('*').order('id', { ascending: false }).limit(30);
@@ -1023,6 +1026,9 @@
       claim_income_v2: 'claim',
       claim_gift: 'claim',
       send_gift: 'sell',
+      friend_add: 'ok',
+      friend_accept: 'claim',
+      friend_remove: 'ok',
       open_contract: 'buy',
       close_contract: 'sell',
       close_contract_part: 'sell',
@@ -1092,6 +1098,9 @@
       exch = () => rp('exchange_diamonds', { n: Math.floor(+$('ex').value) }, '兑换成功'),
       buy = (k) => rp('buy_skin', { k }, '已购买并使用'),
       eq = (k) => rp('equip_skin', { k }, '已切换'),
+      fAdd = () => rp('friend_add', { p_name: $('fn').value.trim() }, '已发送'),
+      fAcc = (n) => rp('friend_accept', { p_name: n }, '已同意'),
+      fDel = (n) => rp('friend_remove', { p_name: n }, '已删除'),
       send = () => rp('send_gift', { p_to: $('to').value.trim(), p_amount: Math.floor(+$('am').value) }, '已寄出，对方需在背包领取'),
       oc = (side) => rp('open_contract', { p_symbol: sel, p_side: side, p_lev: lv, p_margin: cm }, '开仓成功'),
       cc = (id) => rp('close_contract', { p_id: id }, '已平仓'),
@@ -1173,21 +1182,27 @@
         return `<div class=c><div style="--H:76px;height:76px;border-radius:10px;position:relative;overflow:hidden;background:${h.bg};margin-bottom:6px">${fxh(h, 7, 14)}</div><b>${h.n}</b><br><span class=m>💎${h.p}</span><br>${own ? (HC.skin == h.id ? '<button disabled>使用中</button>' : `<button onclick="hsUse('${h.id}')">使用</button>`) : `<button onclick="hsBuy('${h.id}')">购买</button>`}</div>`;
       }).join('')}</div>`;
     
-    V.x =
-      () => `<div class=c><b>💸 转金币</b> <span class=m>对方需在背包领取</span><input id=to placeholder="对方用户名"><input id=am type=number placeholder="金额"><button onclick=send()>转账</button></div>
+    V.x = () => {
+      const fr = FL.filter((x) => x.st == 'friend'),
+        inn = FL.filter((x) => x.st == 'in'),
+        out = FL.filter((x) => x.st == 'out');
+      return `<div class=c><b>👥 好友</b> <span class=m>只能转金币给好友</span><div class=r><input id=fn placeholder="对方用户名" style="margin:0"><button class=bu style="flex:none;margin:0" onclick=fAdd()>加好友</button></div>${inn.length ? '<p class=m style="margin:8px 0 2px">收到的申请</p>' : ''}${inn.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${esc(x.name)}</span><button class=bu style="flex:none;margin:0" onclick="fAcc('${esc(x.name)}')">同意</button><button class=off style="flex:none;margin:0" onclick="fDel('${esc(x.name)}')">拒绝</button></div>`).join('')}${fr.length ? '<p class=m style="margin:8px 0 2px">我的好友</p>' : ''}${fr.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${esc(x.name)}</span><button class=off style="flex:none;margin:0" onclick="fDel('${esc(x.name)}')">删除</button></div>`).join('')}${out.length ? '<p class=m style="margin:8px 0 2px">等待对方同意：' + out.map((x) => esc(x.name)).join('、') + '</p>' : ''}</div>
+    <div class=c><b>💸 转金币</b> <span class=m>对方需在背包领取</span><p class=m>只能转给好友 · 24 小时最多转出 $1,000,000 · 新账号注册满 48 小时后才能转账</p><select id=to>${fr.length ? fr.map((x) => `<option>${esc(x.name)}</option>`).join('') : '<option value="">（先添加好友）</option>'}</select><input id=am type=number placeholder="金额"><button onclick=send()>转账</button></div>
     <div class="c sc"><table>${
         TX.map((r) => {
           const o = r.from_id == me.id;
           return `<tr><td>${tm(r.created_at)}<td>${o ? '转出' : '转入'}<td class="${o ? 'd' : 'u'}">${o ? '-' : '+'}${f(r.amount)}</tr>`;
         }).join('') || '<tr><td>暂无记录</tr>'
       }</table></div>`;
+    };
     
     V.u = () =>
       `<div class=c><b>👤 账号</b><p class=m>用户名：${esc(me.username)}</p></div><div class=c><b>🔑 恢复码</b><p class=m>忘记密码时用它重置。重新生成后旧恢复码作废，请保存好。</p><button onclick=mrc()>生成 / 重新生成恢复码</button></div><div class=c><b style="color:var(--up)">⚠️ 删除账号</b><p class=m>永久删除账号及全部资产、持仓、合约和记录，无法恢复。需要输入密码确认。</p><input id=dp type=password placeholder="输入密码确认"><button class="bu wide" onclick=dacc()>永久删除账号</button></div>`;
     
     /* ----- 合约部分平仓 ----- */
     let CCP = null;
-    const ccE = (c) => c.margin * (1 + c.lev * (c.side == 'long' ? 1 : -1) * (px(c.symbol) / c.entry - 1));
+    const ccE = (c) =>
+      Math.min(c.margin * 11, Math.max(0, c.margin * (1 + c.lev * (c.side == 'long' ? 1 : -1) * (px(c.symbol) / c.entry - 1))));
     function ccp(id) {
       if (!CT.find((x) => x.id == id)) return;
       CCP = { id, p: 50 };
@@ -1229,8 +1244,9 @@
     V.l = () => {
       const op = CT.filter((c) => c.status == 'open'),
         cl = CT.filter((c) => c.status != 'open').slice(0, 10),
-        eqf = (c) => c.margin * (1 + c.lev * (c.side == 'long' ? 1 : -1) * (px(c.symbol) / c.entry - 1));
+        eqf = (c) => Math.min(c.margin * 11, Math.max(0, c.margin * (1 + c.lev * (c.side == 'long' ? 1 : -1) * (px(c.symbol) / c.entry - 1))));
       return `<div class=c><b>⚡ 合约交易</b> <span class=m>标的 ${sel} · 现价 $${f(px(sel), 2)}（回行情页点股票可切换）</span><div class=r style="margin:6px 0">${[2, 5, 10, 20, 50, 100].map((l) => `<button class="${l == lv ? 'on' : 'off'}" style="padding:6px 2px;margin:0" onclick="lv=${l};R(true)">${l}x</button>`).join('')}</div><input id=cmg type=number placeholder="保证金（金币，至少100）" value="${cm || ''}" oninput="cm=Math.floor(+this.value)"><div class=r><button class=bu onclick="oc('long')">📈 做多 ${lv}x</button><button class=bd onclick="oc('short')">📉 做空 ${lv}x</button></div><p class=m>仓位 $${f(cm * lv)} · 反向波动约 ${f(100 / lv, 2)}% 即爆仓归零 · 做空 = 股价下跌赚钱</p></div>
+    <div class=c><p class=m>🛡️ 防操控规则：开仓价 / 平仓价按<b>最近 5 分钟均价</b>结算（下面显示的盈亏是按现价估算，仅供参考）；单张合约盈利最多为保证金的 10 倍；在某支股票上大额买卖后，30 分钟内不能开/平它的合约；有做多合约不能买入该股，有做空合约不能卖出该股。</p></div>
     <div class="c sc"><b>持仓合约</b><table>${
         op
           .map((c) => {
@@ -3538,6 +3554,7 @@
       msg('账号已重置，重新开始吧！');
       $('rspw').value = '';
       FT = null;
+      FL = [];
       FR = {};
       HD = {};
       CT = [];
@@ -4801,6 +4818,50 @@
       '和赌场一样，发牌时一起下注，立刻开奖，和主牌输赢无关；每个边注 ':
         'like a casino: placed with your bet, paid instantly, independent of the hand; each side bet ',
       '两张红桃Q 且庄家是 Blackjack 赔 ': 'pair of Q♥ with dealer Blackjack pays ',
+      '👥 好友': '👥 Friends',
+      好友: 'Friends',
+      加好友: 'Add friend',
+      同意: 'Accept',
+      拒绝: 'Decline',
+      删除: 'Remove',
+      已删除: 'Removed',
+      已发送: 'Sent',
+      已同意: 'Accepted',
+      只能转金币给好友: 'coins can only be sent to friends',
+      收到的申请: 'Friend requests',
+      我的好友: 'My friends',
+      '等待对方同意：': 'Waiting for approval: ',
+      '（先添加好友）': '(add a friend first)',
+      '只能转给好友 · 24 小时最多转出 $': 'Friends only · max $',
+      '· 新账号注册满 48 小时后才能转账': 'sent out per 24 hours · new accounts can transfer after 48 hours',
+      '🛡️ 防操控规则：开仓价 / 平仓价按': '🛡️ Anti-manipulation: open/close prices use the ',
+      '最近 5 分钟均价': 'last 5-minute average price',
+      '结算（下面显示的盈亏是按现价估算，仅供参考）；单张合约盈利最多为保证金的 10 倍；在某支股票上大额买卖后，30 分钟内不能开/平它的合约；有做多合约不能买入该股，有做空合约不能卖出该股。':
+        ' (P/L shown below is estimated at the current price, for reference only); profit per contract is capped at 10× margin; after a large trade in a stock you cannot open/close its contracts for 30 minutes; with a long contract you cannot buy that stock, with a short contract you cannot sell it.',
+      '只能转给好友 · 24 小时最多转出 ': 'Friends only · max ',
+      '好友申请已发送，等对方同意': 'Friend request sent, waiting for approval',
+      已成为好友: 'You are now friends',
+      你们已经是好友: 'You are already friends',
+      '已发送过申请，等对方同意': 'Request already sent, waiting for approval',
+      找不到这个用户名: 'Username not found',
+      不能加自己为好友: 'You cannot add yourself',
+      没有这条好友申请: 'No such friend request',
+      '只能转给好友，请先在「转账」页添加好友并等对方同意':
+        'You can only send coins to friends. Add a friend on the Transfer page first and wait for approval.',
+      '新账号注册满 ': 'New accounts can transfer after ',
+      ' 小时后才能转账（还需约 ': ' hours (about ',
+      ' 小时）': ' hours left)',
+      '24 小时内最多转出 $1,000,000（已转 $': 'Max $1,000,000 per 24 hours (sent $',
+      '，还能转 $': ', remaining $',
+      '你在这支股票上有做多合约，不能再买入这支股票（防止操控价格）。请先平掉合约':
+        'You hold a long contract on this stock, so you cannot buy it (anti-manipulation). Close the contract first.',
+      '你在这支股票上有做空合约，不能再卖出这支股票（防止操控价格）。请先平掉合约':
+        'You hold a short contract on this stock, so you cannot sell it (anti-manipulation). Close the contract first.',
+      '单笔交易太大，会过度影响股价，请分批买卖（这支股票单笔最多 ':
+        'This order is too large and would move the price too much. Split it (max per order for this stock: ',
+      ' 股）': ' shares)',
+      '你刚大额买卖过这支股票，还需等 ': 'You just made a large trade in this stock. Wait ',
+      ' 分钟才能开仓/平仓它的合约（防止操控价格）': ' more minutes before opening/closing its contracts (anti-manipulation)',
     };
     
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
