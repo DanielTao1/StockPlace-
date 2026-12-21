@@ -136,6 +136,23 @@
     .tickfx { display: inline-block; animation: pop .35s ease-out; }
     @keyframes pop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
   .chl{max-height:52vh;min-height:180px;overflow-y:auto;margin:8px 0;padding:4px;background:rgba(127,127,127,.08);border-radius:10px}.chm{display:flex;gap:8px;padding:6px 4px;align-items:flex-start}.chm.me{background:rgba(127,127,127,.12);border-radius:8px}.chh,.chn{cursor:pointer}.chb{min-width:0;flex:1}.cht{word-break:break-word;margin-top:2px}
+#bcv{position:fixed;inset:0;z-index:99998;pointer-events:none;overflow:hidden;display:none;contain:layout paint}
+.bcb{position:absolute;inset:0;opacity:0;animation:bcbk 12s linear forwards}
+@keyframes bcbk{0%{opacity:0}25%{opacity:1}75%{opacity:1}100%{opacity:0}}
+.bcn{position:absolute;left:0;right:0;top:32%;margin:0 auto;width:min(92vw,520px);border-radius:20px;overflow:hidden;opacity:0;transform:translate3d(-110vw,0,0);animation:bcfly 12s forwards;will-change:transform,opacity;border:2px solid rgba(255,255,255,.7)}
+@keyframes bcfly{0%{transform:translate3d(-110vw,0,0) scale(.92);opacity:0;animation-timing-function:cubic-bezier(.16,.84,.3,1)}25%{transform:translate3d(0,0,0) scale(1);opacity:1}75%{transform:translate3d(0,0,0) scale(1);opacity:1;animation-timing-function:cubic-bezier(.5,0,.9,.4)}100%{transform:translate3d(110vw,0,0) scale(.96);opacity:0}}
+.bcg{position:absolute;top:0;left:0;width:300%;height:100%;background-repeat:repeat-x;animation:bcsl 3.2s linear infinite;will-change:transform}
+@keyframes bcsl{to{transform:translate3d(-33.3334%,0,0)}}
+.bcs{position:absolute;top:-20%;left:0;width:40%;height:140%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.65),transparent);transform:translate3d(-150%,0,0) skewX(-18deg);animation:bcsh 2.4s ease-in-out infinite;will-change:transform}
+@keyframes bcsh{0%{transform:translate3d(-150%,0,0) skewX(-18deg)}60%,100%{transform:translate3d(320%,0,0) skewX(-18deg)}}
+.bcc{position:relative;padding:16px 14px;text-align:center;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.65)}
+.bct{font-size:13px;letter-spacing:2px;font-weight:700;opacity:.95}
+.bcu{display:flex;justify-content:center;align-items:center;gap:6px;margin:6px 0;font-size:16px;font-weight:700}
+.bcm{font-size:22px;font-weight:800;line-height:1.3;word-break:break-word}
+.bcr{position:absolute;left:50%;top:42%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;opacity:0;animation:bcrt 12s linear forwards;will-change:transform,opacity}
+@keyframes bcrt{0%{transform:rotate(0);opacity:0}20%{opacity:.9}80%{opacity:.9}100%{transform:rotate(100deg);opacity:0}}
+.bcp{position:absolute;bottom:-8%;opacity:0;animation-name:bcpf;animation-timing-function:linear;animation-iteration-count:infinite;will-change:transform,opacity}
+@keyframes bcpf{0%{transform:translate3d(0,0,0) rotate(0);opacity:0}15%{opacity:1}85%{opacity:.9}100%{transform:translate3d(18px,-105vh,0) rotate(40deg);opacity:0}}
 </style>
 </head>
 <body>
@@ -1096,6 +1113,7 @@
       close_contract_part: 'sell',
       bac_deal: 'buy',
       bj_deal: 'buy',
+      bc_buy: 'buy',
       buy_asset: 'buy',
       buy_asset_v2: 'buy',
       sell_asset: 'sell',
@@ -1245,28 +1263,33 @@
     <div class=c><b>🎁 每周排名奖励</b><p class=m>周榜第1名💎1000 · 第2名💎600 · 第3名💎300 · 4-10名💎100 · 🔴可领取 🟢已领取</p>我的周榜排名：${wr ? '第 ' + wr + ' 名' : '暂无'}，可领 💎${d}<br><button onclick=claim() ${cl || !d ? 'disabled' : ''}>${cl ? '🟢 本周已领取' : d ? '🔴 领取奖励' : '未上榜'}</button><table>${RW.map((r) => `<tr><td>第${r.week}周<td>第${r.rnk}名<td>💎${r.diamonds}<td>${tm(r.created_at)}</tr>`).join('')}</table></div>`;
     };
     
-    V.s =
-      () => `<div class=c><b>✏️ 改名卡</b> <span class=m>你有 ${+me.rename_cards || 0} 张 · 每人免费改名 1 次，之后每次用 1 张</span><div class=r><button onclick="nrc(1)">买 1 张 💎200</button><button class=off onclick="nrc(5)">买 5 张 💎1000</button></div></div>
+    V.s = () => {
+      if (Date.now() - BIt > 3000) bcInv();
+      return (
+        `<div class=c><b>📣 全屏通告卷</b> <span class=m>每张 💎100 · 全服屏幕飘过你的话，6 种特效</span>${BCO.map(bcRow).join('')}<button class=bu style="width:100%" onclick=bcBox()>📣 使用通告卷</button></div>` +
+        `<div class=c><b>✏️ 改名卡</b> <span class=m>你有 ${+me.rename_cards || 0} 张 · 每人免费改名 1 次，之后每次用 1 张</span><div class=r><button onclick="nrc(1)">买 1 张 💎200</button><button class=off onclick="nrc(5)">买 5 张 💎1000</button></div></div>
     <div class=c><b>🎨 名字颜色</b> <span class=m>排行榜、股东排名、好友等处显示你的名字颜色。粉色和蒂芙尼蓝带发光特效，彩虹带渐变流动特效。</span><div class=g style="margin-top:8px">${Object.entries(
-        NC,
-      )
-        .map(([k, v]) => {
-          const o = (me.name_colors || []).includes(k);
-          return `<div class=c style="text-align:center"><div class=big>${nm(v[0], k)}</div><span class=m>${o ? '已拥有' : '💎' + NCP[k]}</span><br>${me.name_color == k ? '<button disabled>使用中</button>' : o ? `<button onclick="nuse('${k}')">使用</button>` : `<button onclick="nbuy('${k}')">购买</button>`}</div>`;
-        })
-        .join('')}</div>${me.name_color ? '<button class=off onclick="nuse(\'\')">恢复默认颜色</button>' : ''}</div>
+          NC,
+        )
+          .map(([k, v]) => {
+            const o = (me.name_colors || []).includes(k);
+            return `<div class=c style="text-align:center"><div class=big>${nm(v[0], k)}</div><span class=m>${o ? '已拥有' : '💎' + NCP[k]}</span><br>${me.name_color == k ? '<button disabled>使用中</button>' : o ? `<button onclick="nuse('${k}')">使用</button>` : `<button onclick="nbuy('${k}')">购买</button>`}</div>`;
+          })
+          .join('')}</div>${me.name_color ? '<button class=off onclick="nuse(\'\')">恢复默认颜色</button>' : ''}</div>
     <div class=c><b>💎→💰 兑换金币</b> <span class=m>1💎 = 20,000金币</span><div class=r><input id=ex type=number min=1 placeholder="钻石数"><button onclick=exch()>兑换</button></div></div>
     <div class=g>${Object.entries(SK)
-        .map(([k, s]) => {
-          const o = me.skins.includes(k);
-          return `<div class=c><div class=big>${Array.from(s.e)[0]}</div><b>${s.n}</b><br><span class=m>${s.p ? '💎' + s.p : '免费'}</span><br>${me.skin == k ? '<button disabled>使用中</button>' : o ? `<button onclick="eq('${k}')">使用</button>` : `<button onclick="buy('${k}')">购买</button>`}</div>`;
-        })
-        .join('')}</div>
+          .map(([k, s]) => {
+            const o = me.skins.includes(k);
+            return `<div class=c><div class=big>${Array.from(s.e)[0]}</div><b>${s.n}</b><br><span class=m>${s.p ? '💎' + s.p : '免费'}</span><br>${me.skin == k ? '<button disabled>使用中</button>' : o ? `<button onclick="eq('${k}')">使用</button>` : `<button onclick="buy('${k}')">购买</button>`}</div>`;
+          })
+          .join('')}</div>
     <div class=c style="margin-top:10px"><b>🏡 家园背景皮肤</b><p class=m>装饰你的信息家园，来访的玩家也能看到。每款都有对应的漂浮装饰。</p></div>
     <div class=g>${HS.map((h) => {
-        const own = (HC.owned || []).includes(h.id);
-        return `<div class=c><div style="--H:76px;height:76px;border-radius:10px;position:relative;overflow:hidden;background:${h.bg};margin-bottom:6px">${fxh(h, 7, 14)}</div><b>${h.n}</b><br><span class=m>💎${h.p}</span><br>${own ? (HC.skin == h.id ? '<button disabled>使用中</button>' : `<button onclick="hsUse('${h.id}')">使用</button>`) : `<button onclick="hsBuy('${h.id}')">购买</button>`}</div>`;
-      }).join('')}</div>`;
+          const own = (HC.owned || []).includes(h.id);
+          return `<div class=c><div style="--H:76px;height:76px;border-radius:10px;position:relative;overflow:hidden;background:${h.bg};margin-bottom:6px">${fxh(h, 7, 14)}</div><b>${h.n}</b><br><span class=m>💎${h.p}</span><br>${own ? (HC.skin == h.id ? '<button disabled>使用中</button>' : `<button onclick="hsUse('${h.id}')">使用</button>`) : `<button onclick="hsBuy('${h.id}')">购买</button>`}</div>`;
+        }).join('')}</div>`
+      );
+    };
     
     V.x = () => {
       const fr = FL.filter((x) => x.st == 'friend'),
@@ -1326,6 +1349,159 @@
       if (ok) modalX();
     }
     
+    /* ----- 📣 全屏通告卷 ----- */
+    const BCK = {
+      bronze: {
+        n: '青铜',
+        ic: '🥉',
+        g: ['#7a4420', '#d08a4e', '#f2c08a', '#d08a4e', '#7a4420'],
+        gl: '#d08a4e',
+        p: ['✨', '🔸'],
+        pn: 6,
+        ray: 0,
+      },
+      silver: {
+        n: '白银',
+        ic: '🥈',
+        g: ['#6b7686', '#c9d2de', '#ffffff', '#c9d2de', '#6b7686'],
+        gl: '#cfe0ff',
+        p: ['✨', '⭐', '❄️'],
+        pn: 8,
+        ray: 0,
+      },
+      gold: {
+        n: '黄金',
+        ic: '🥇',
+        g: ['#8a5a00', '#f5b800', '#fff3a0', '#f5b800', '#8a5a00'],
+        gl: '#ffd54a',
+        p: ['🪙', '⭐', '✨'],
+        pn: 12,
+        ray: '#ffd54a',
+      },
+      tiffany: {
+        n: '蒂芙尼',
+        ic: '💎',
+        g: ['#0abab5', '#81d8d0', '#ffb3d9', '#ff7ab8', '#81d8d0', '#0abab5'],
+        gl: '#81d8d0',
+        p: ['💎', '🩵', '💗', '✨'],
+        pn: 12,
+        ray: '#81d8d0',
+      },
+      pink: {
+        n: '粉红',
+        ic: '💖',
+        g: ['#ff2d87', '#ff8fc0', '#ffd1e6', '#ff8fc0', '#ff2d87'],
+        gl: '#ff5fa8',
+        p: ['💖', '🌸', '💗', '✨'],
+        pn: 14,
+        ray: 0,
+      },
+      rainbow: {
+        n: '彩虹',
+        ic: '🌈',
+        g: ['#ff3b3b', '#ff9f1c', '#ffe600', '#35d84a', '#2ec5ff', '#7a5cff', '#e44cff', '#ff3b3b'],
+        gl: '#b266ff',
+        p: ['🌈', '✨', '🎉', '🦄', '⭐'],
+        pn: 16,
+        ray: 'rainbow',
+      },
+    };
+    const BCO = Object.keys(BCK);
+    let BI = {},
+      BIt = 0,
+      BCQ = [],
+      BCbusy = 0,
+      BCLast = -1,
+      BCsel = 'gold';
+    const bcGrad = (k) => `linear-gradient(90deg,${BCK[k].g.join(',')})`;
+    async function bcInv() {
+      BIt = Date.now();
+      const r = await sb.rpc('bc_state');
+      if (r.data && JSON.stringify(r.data) != JSON.stringify(BI)) {
+        BI = r.data;
+        if (tab == 's' || tab == 'w') R(true);
+      }
+    }
+    function bcShow(x) {
+      const k = BCK[x.k] ? x.k : 'bronze',
+        c = BCK[k],
+        v = Math.max(0, Math.min(10, +x.v || 0));
+      const rays = c.ray
+        ? `<div class=bcr style="background:${c.ray == 'rainbow' ? 'conic-gradient(from 0deg,#ff3b3b22,#ffe60044,#35d84a22,#2ec5ff44,#7a5cff22,#e44cff44,#ff3b3b22)' : `repeating-conic-gradient(from 0deg,${c.ray}55 0 8deg,transparent 8deg 22deg)`}"></div>`
+        : '';
+      let ps = '';
+      for (let i = 0; i < c.pn; i++)
+        ps += `<span class=bcp style="left:${(Math.random() * 96).toFixed(1)}%;animation-delay:${(Math.random() * 6).toFixed(2)}s;animation-duration:${(3 + Math.random() * 3).toFixed(2)}s;font-size:${14 + Math.floor(Math.random() * 16)}px">${c.p[i % c.p.length]}</span>`;
+      const el = $('bcv');
+      el.innerHTML = `<div class=bcb style="background:radial-gradient(ellipse at 50% 42%,${c.gl}55,rgba(0,0,0,.55) 75%)"></div>${rays}${ps}<div class=bcn style="box-shadow:0 0 28px 6px ${c.gl}99,0 0 80px 14px ${c.gl}44"><div class=bcg style="background:${bcGrad(k)};background-size:33.334% 100%"></div><div class=bcs></div><div class=bcc><div class=bct>${c.ic} ${c.n}通告</div><div class=bcu>${vipb(v, 24)}<span>${nm(x.u, x.c)}</span></div><div class=bcm>${esc(x.t)}</div></div></div>`;
+      el.style.display = 'block';
+      sfx('bc');
+    }
+    function bcNext() {
+      if (BCbusy || !BCQ.length) return;
+      BCbusy = 1;
+      bcShow(BCQ.shift());
+      setTimeout(() => {
+        const el = $('bcv');
+        el.style.display = 'none';
+        el.innerHTML = '';
+        BCbusy = 0;
+        setTimeout(bcNext, 300);
+      }, 12000);
+    }
+    async function bcPoll() {
+      if (!me || document.hidden) return;
+      const r = await sb.rpc('bc_list', { p_after: Math.max(0, BCLast) });
+      const d = r.data;
+      if (!d || d.last == null) return;
+      if (BCLast < 0) {
+        BCLast = d.last;
+        return;
+      }
+      BCLast = d.last;
+      if (d.items && d.items.length) {
+        BCQ.push(...d.items);
+        bcNext();
+      }
+    }
+    document.body.insertAdjacentHTML('beforeend', '<div id=bcv></div>');
+    setInterval(bcPoll, 4000);
+    const bcBuy = (k, n) =>
+      rp('bc_buy', { p_kind: k, p_n: n }, '已购买').then((ok) => {
+        if (ok) bcInv();
+      });
+    const bcRow = (k) => {
+      const c = BCK[k];
+      return `<div class=r style="align-items:center;margin:6px 0"><div style="flex:none;width:46px;height:22px;border-radius:6px;background:${bcGrad(k)};box-shadow:0 0 8px ${c.gl}"></div><div style="flex:1;margin-left:8px"><b>${c.ic} ${c.n}通告卷</b> <span class=m>×${BI[k] || 0}</span></div><button class=sm style="padding:6px 10px" onclick="bcBuy('${k}',1)">💎100</button><button class="sm off" style="padding:6px 10px" onclick="bcBuy('${k}',5)">×5</button></div>`;
+    };
+    function bcBox() {
+      bcInv();
+      const own = BCO.filter((k) => (BI[k] || 0) > 0);
+      if (own.length && !own.includes(BCsel)) BCsel = own[0];
+      modal(`<div class=sheet style="max-width:420px"><h3>📣 发全屏通告</h3><p class=m>消耗 1 张通告卷，全服玩家屏幕上都会飘过你的通告（约 12 秒）</p>
+    <div class=r style="flex-wrap:wrap">${BCO.map((k) => `<button class="${k == BCsel ? 'on' : 'off'}" style="flex:1 1 30%;padding:8px 2px;margin:2px;${k == BCsel ? '' : ''}" onclick="BCsel='${k}';bcBox()">${BCK[k].ic} ${LANG == 'en' ? k[0].toUpperCase() + k.slice(1) : BCK[k].n}<br><span class=m>×${BI[k] || 0}</span></button>`).join('')}</div>
+    <input id=bci maxlength=40 placeholder="通告内容（最多 40 字）" style="width:100%;margin:8px 0">
+    <div class=r><button class=bu style="flex:2" onclick=bcGo()>📤 发布</button><button class=off style="flex:1" onclick=bcPrev()>👁 预览</button><button class=off style="flex:1" onclick="modalX();go('s')">🛒 去购买</button></div><button class=off style="width:100%;margin-top:6px" onclick=modalX()>关闭</button></div>`);
+    }
+    function bcPrev() {
+      const t = ($('bci').value || '这是预览效果').trim();
+      modalX();
+      BCQ.push({ k: BCsel, t, u: me.username, c: me.name_color, v: vlv() });
+      bcNext();
+    }
+    async function bcGo() {
+      const t = $('bci').value.trim();
+      if (!t) return msg('通告内容不能为空');
+      const r = await sb.rpc('bc_send', { p_kind: BCsel, p_text: t });
+      if (r.error) {
+        sfx('err');
+        return msg(er(r.error));
+      }
+      modalX();
+      bcInv();
+      BCLast = Math.max(0, BCLast);
+      setTimeout(bcPoll, 300);
+    }
     /* ----- 世界聊天 ----- */
     let WC = { list: [], last: 0, t: 0, busy: 0 };
     const chHtml = () =>
@@ -1384,7 +1560,7 @@
             el.scrollTop = el.scrollHeight;
           }
         });
-      return `<div class=c><b>💬 世界聊天</b> <span class=m>点头像或名字可查看对方家园 · 内容仅供娱乐，消息不一定是真的</span><div id=cl class=chl>${chHtml()}</div><div class=r style="margin-top:6px"><input id=chi maxlength=100 placeholder="说点什么…（最多 100 字）" onkeydown="if(event.key=='Enter')chSend()" style="flex:1"><button class=bu style="flex:0 0 auto;padding:8px 16px" onclick=chSend()>发送 ➤</button></div></div>`;
+      return `<div class=c><button class=bu style="float:right;padding:6px 10px" onclick=bcBox()>📣 发通告</button><b>💬 世界聊天</b> <span class=m>点头像或名字可查看对方家园 · 内容仅供娱乐，消息不一定是真的</span><div id=cl class=chl>${chHtml()}</div><div class=r style="margin-top:6px"><input id=chi maxlength=100 placeholder="说点什么…（最多 100 字）" onkeydown="if(event.key=='Enter')chSend()" style="flex:1"><button class=bu style="flex:0 0 auto;padding:8px 16px" onclick=chSend()>发送 ➤</button></div></div>`;
     };
     
     /* ----- 合约 ----- */
@@ -3351,6 +3527,11 @@
       o.stop(s + d + 0.05);
     }
     const SF = {
+      bc() {
+        [523, 659, 784, 1047, 1319].forEach((q, i) => tn(q, i * 0.09, 0.4, 'triangle', 0.22));
+        tn(2093, 0.5, 0.7, 'sine', 0.18);
+        [1568, 2093, 2637].forEach((q, i) => tn(q, 0.9 + i * 0.12, 0.3, 'sine', 0.12));
+      },
       frd() {
         [784, 988, 1175, 1568].forEach((q, i) => tn(q, i * 0.11, 0.22, 'triangle', 0.22));
         tn(2093, 0.5, 0.5, 'sine', 0.16);
@@ -3670,7 +3851,14 @@
     const packInfo = (g) =>
       g.tiers
         ? '🎲 随机抽奖：' + g.tiers.map((t) => t.p + '%').join(' / ') + '（打开前可查看概率）'
-        : `${g.gold ? '💰 $' + f(g.gold) + ' ' : ''}${g.diamonds ? '💎 ' + f(g.diamonds) + ' ' : ''}${(g.frags || []).length ? '🧩 ' + g.frags.map((x) => fl(x.fam) + x.no + '号×' + x.n).join('、') : ''}`;
+        : `${g.gold ? '💰 $' + f(g.gold) + ' ' : ''}${g.diamonds ? '💎 ' + f(g.diamonds) + ' ' : ''}${(g.frags || []).length ? '🧩 ' + g.frags.map((x) => fl(x.fam) + x.no + '号×' + x.n).join('、') : ''}${
+            g.bc && Object.keys(g.bc).length
+              ? '📣 ' +
+                Object.entries(g.bc)
+                  .map(([k, n]) => (BCK[k] ? BCK[k].n : k) + '通告卷×' + n)
+                  .join('、')
+              : ''
+          }`;
     function codeBox() {
       lpk().then(() => {
         if ($('md').querySelector('#pcode')) codeBox.draw();
@@ -3833,6 +4021,9 @@
       $('rspw').value = '';
       FT = null;
       CK = null;
+      BCLast = -1;
+      BCQ = [];
+      BI = {};
       ADM = undefined;
       FL = [];
       FR = {};
@@ -5257,6 +5448,38 @@
       '消息最多 100 个字': 'Max 100 characters',
       '发言太快了，稍等一下': 'Too fast, wait a moment',
       '一分钟最多发 15 条': 'Max 15 messages per minute',
+      '📣 全屏通告卷': '📣 Fullscreen Broadcast Scrolls',
+      '每张 💎100 · 全服屏幕飘过你的话，6 种特效': "💎100 each · your message flies across everyone's screen · 6 effects",
+      '📣 使用通告卷': '📣 Use a scroll',
+      '📣 发通告': '📣 Broadcast',
+      '📣 发全屏通告': '📣 Send a fullscreen broadcast',
+      '消耗 1 张通告卷，全服玩家屏幕上都会飘过你的通告（约 12 秒）': "Uses 1 scroll; your message flies across every player's screen (~12 s)",
+      '通告内容（最多 40 字）': 'Broadcast text (max 40 chars)',
+      这是预览效果: 'This is a preview',
+      '👁 预览': '👁 Preview',
+      '📤 发布': '📤 Publish',
+      '🛒 去购买': '🛒 Buy',
+      青铜通告卷: 'Bronze Scroll',
+      白银通告卷: 'Silver Scroll',
+      黄金通告卷: 'Gold Scroll',
+      蒂芙尼通告卷: 'Tiffany Scroll',
+      粉红通告卷: 'Pink Scroll',
+      彩虹通告卷: 'Rainbow Scroll',
+      青铜通告: 'Bronze Broadcast',
+      白银通告: 'Silver Broadcast',
+      黄金通告: 'Gold Broadcast',
+      蒂芙尼通告: 'Tiffany Broadcast',
+      粉红通告: 'Pink Broadcast',
+      彩虹通告: 'Rainbow Broadcast',
+      通告内容不能为空: 'Broadcast text cannot be empty',
+      '通告最多 40 个字': 'Max 40 characters',
+      '你刚发过通告，请等 20 秒': 'You just sent one, wait 20 seconds',
+      '现在通告太多了，请稍后再发（没有消耗通告卷）': 'Too many broadcasts right now, try later (no scroll used)',
+      你没有这种通告卷: "You don't have this scroll",
+      没有这种通告卷: 'No such scroll',
+      '一次买 1-50 张': 'Buy 1-50 at a time',
+      张通告卷: ' scroll(s)',
+      聊天礼包: 'Chat Pack',
     };
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
     const ENRE = new RegExp(ENK.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
