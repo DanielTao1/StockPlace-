@@ -767,6 +767,7 @@
         lvi(),
         lpk(),
         lah(),
+        lfr(),
       ];
       if (!CAT.length || due('cat', 300000, full)) {
         jobs.push(
@@ -806,6 +807,7 @@
         TX = r.data || [];
         const fl = await sb.rpc('friend_list');
         FL = fl.data || [];
+        fqCheck();
       }
       if (tab == 'n') {
         const r = await sb.from('news').select('*').order('id', { ascending: false }).limit(30);
@@ -1163,8 +1165,8 @@
       nuse = (k) => rp('set_name_color', { p_key: k || '' }, '已使用'),
       nrc = (n) => rp('buy_rename_card', { p_n: n }, '已购买'),
       fAdd = () => rp('friend_add', { p_name: $('fn').value.trim() }, '已发送'),
-      fAcc = (n) => rp('friend_accept', { p_name: n }, '已同意'),
-      fDel = (n) => rp('friend_remove', { p_name: n }, '已删除'),
+      fAcc = (n) => (fqForget(n), rp('friend_accept', { p_name: n }, '已同意')),
+      fDel = (n) => (fqForget(n), rp('friend_remove', { p_name: n }, '已删除')),
       send = () => rp('send_gift', { p_to: $('to').value.trim(), p_amount: Math.floor(+$('am').value) }, '已寄出，对方需在背包领取'),
       oc = (side) => rp('open_contract', { p_symbol: sel, p_side: side, p_lev: lv, p_margin: cm }, '开仓成功'),
       cc = (id) => rp('close_contract', { p_id: id }, '已平仓'),
@@ -1827,6 +1829,35 @@
         ok = !mx && (+me.vip_exp || 0) >= NEED[l] && +me.diamonds >= (l == 9 ? 999 : 0);
       return ok || Object.values(VI).some((n) => n > 0) ? dR : '';
     };
+    const dotFr = () => (FL.some((x) => x.st == 'in') ? dR : '');
+    async function lfr() {
+      const r = await sb.rpc('friend_list');
+      if (r.error || !Array.isArray(r.data)) return;
+      FL = r.data;
+      fqCheck();
+      R();
+    }
+    /** 有新的好友申请：弹窗 + 提示音（每个申请只弹一次；红点一直在，直到你处理） */
+    function fqCheck() {
+      if (!me) return;
+      const key = 'fqs_' + me.id,
+        seen = LS.g(key, []),
+        fresh = FL.filter((x) => x.st == 'in' && !seen.includes(x.name));
+      if (!fresh.length) return;
+      LS.s(key, seen.concat(fresh.map((x) => x.name)).slice(-200));
+      fresh.forEach((x) => pop(friendPopHtml(x), 'frd'));
+    }
+    const fqForget = (n) => {
+      if (me)
+        LS.s(
+          'fqs_' + me.id,
+          LS.g('fqs_' + me.id, []).filter((x) => x != n),
+        );
+    };
+    function friendPopHtml(x) {
+      const n = esc(x.name);
+      return `<div class=sheet style="border-top:6px solid var(--up);text-align:center"><div style="font-size:46px">👥</div><h3>新的好友申请</h3><p class=big>${nm(x.name, x.color)}</p><p class=m>想加你为好友</p><div class=r><button class=bu onclick="popX();fAcc('${n}')">✅ 同意</button><button class=off onclick="popX();fDel('${n}')">拒绝</button></div><button class=off style="width:100%;margin-top:6px" onclick="popX();go('x')">稍后查看</button></div>`;
+    }
     const TABS = (bad) => [
       ['v', 'VIP' + dotVip()],
       ['q', '📅 签到' + dotCk(), 1],
@@ -1844,7 +1875,7 @@
       ['h', '历史'],
       ['s', '商城'],
       ['u', '账号'],
-      ['x', '转账'],
+      ['x', '转账' + dotFr()],
       ['o', '设置'],
     ];
     /** 渲染当前页。force=false 时，若 HTML 与上次完全相同则什么也不做（省电、不卡） */
@@ -3235,6 +3266,10 @@
       o.stop(s + d + 0.05);
     }
     const SF = {
+      frd() {
+        [784, 988, 1175, 1568].forEach((q, i) => tn(q, i * 0.11, 0.22, 'triangle', 0.22));
+        tn(2093, 0.5, 0.5, 'sine', 0.16);
+      },
       buy() {
         tn(988, 0, 0.09, 'square', 0.12);
         tn(1319, 0.09, 0.3, 'square', 0.12);
@@ -5115,6 +5150,11 @@
       '今天已经签到过了，明天（纽约时间 0 点后）再来': 'Already checked in today. Come back after 0:00 New York time.',
       '签到成功！第 ': 'Checked in! Day ',
       ' 天：+$': ': +$',
+      新的好友申请: 'New friend request',
+      想加你为好友: 'wants to be your friend',
+      '✅ 同意': '✅ Accept',
+      拒绝: 'Decline',
+      稍后查看: 'Later',
     };
     
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
