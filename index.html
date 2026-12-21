@@ -153,6 +153,7 @@
 @keyframes bcrt{0%{transform:rotate(0);opacity:0}20%{opacity:.9}80%{opacity:.9}100%{transform:rotate(100deg);opacity:0}}
 .bcp{position:absolute;bottom:-8%;opacity:0;animation-name:bcpf;animation-timing-function:linear;animation-iteration-count:infinite;will-change:transform,opacity}
 @keyframes bcpf{0%{transform:translate3d(0,0,0) rotate(0);opacity:0}15%{opacity:1}85%{opacity:.9}100%{transform:translate3d(18px,-105vh,0) rotate(40deg);opacity:0}}
+.cktap{position:absolute;left:0;right:0;bottom:2px;font-style:normal;font-size:9px;font-weight:700;color:#7c2d12;background:#fde68acc}
 </style>
 </head>
 <body>
@@ -787,6 +788,7 @@
         lpk(),
         lah(),
         lfr(),
+        ldv(),
       ];
       if (!CAT.length || due('cat', 300000, full)) {
         jobs.push(
@@ -1251,22 +1253,57 @@
       }).join('')}</table></div>`;
     };
     
+    /* ----- 💰 股东分红 ----- */
+    let DV = null,
+      DVt = 0;
+    async function ldv() {
+      DVt = Date.now();
+      const r = await sb.rpc('div_state');
+      if (r.data) {
+        const ch = !DV || DV.total != r.data.total || JSON.stringify(DV.rows) != JSON.stringify(r.data.rows);
+        DV = r.data;
+        if (ch) {
+          head.last = null;
+          R(true);
+        }
+      }
+    }
+    const dotDiv = () => (DV && +DV.total >= 1 ? dR : '');
+    const dvClaim = () =>
+      rp('div_claim', {}, '领取分红').then((ok) => {
+        if (ok) ldv();
+      });
+    const dvHtml = () => {
+      if (!DV) return '';
+      const rows = (DV.rows || []).filter((x) => +x.y > 0);
+      const day = rows.reduce((s, x) => s + x.e * x.dps, 0),
+        tot = Math.floor(+DV.total);
+      return `<div class=c><b>💰 股东分红</b> <span class=m>每天纽约时间 0 点结算 · 年化 ÷ 365 · 持满一整期才有</span>
+    <p style="margin:6px 0">可领取 <b class=u>$${f(tot)}</b>　<span class=m>预计每天 +$${f(day, 2)}</span></p>
+    <button class="${tot >= 1 ? 'bu' : 'off'} wide" ${tot >= 1 ? '' : 'disabled'} onclick=dvClaim()>${tot >= 1 ? '💰 领取分红 +$' + f(tot) : '暂时没有可领取的分红'}</button>
+    ${rows.length ? `<div class=sc><table><tr><th>股票<th>计息股数<th>年化股息率<th>每股每天<th>已累计</tr>${rows.map((x) => `<tr onclick="pick('${x.s}')"><td>${x.s}<td>${f(x.e)}<td>${f(x.y * 100, 2)}%<td>$${(+x.dps).toFixed(4)}<td class=u>$${f(x.acc, 2)}</tr>`).join('')}</table></div>` : '<p class=m>你持有的股票里还没有会分红的公司。</p>'}
+    <p class=m style="margin-top:6px">每股年分红 = 基准价 × 股息率（固定，不受股价涨跌影响）。中途卖出的部分和新买入的部分，要等持满下一期才开始计息。小型成长股不分红。</p></div>`;
+    };
     V.p = () => {
+      if (Date.now() - DVt > 15000) ldv();
       const k = Object.values(HD),
         mv = k.reduce((s, h) => s + h.qty * px(h.symbol), 0),
         a = me.cash + mv,
         day = k.reduce((s, h) => s + h.qty * (px(h.symbol) - ref(stk(h.symbol))), 0);
-      return `<div class=c>总资产 <b>$${f(a)}</b><br>现金 $${f(me.cash)} · 持仓市值 $${f(mv)}<br>总盈亏 <span class="${a >= 1e6 ? 'u' : 'd'}">${f(a - 1e6)}（${f((a - 1e6) / 1e4, 2)}%）</span><br>今日持仓盈亏 <span class="${day >= 0 ? 'u' : 'd'}">${day >= 0 ? '+' : ''}${f(day)}</span></div>
+      return (
+        dvHtml() +
+        `<div class=c>总资产 <b>$${f(a)}</b><br>现金 $${f(me.cash)} · 持仓市值 $${f(mv)}<br>总盈亏 <span class="${a >= 1e6 ? 'u' : 'd'}">${f(a - 1e6)}（${f((a - 1e6) / 1e4, 2)}%）</span><br>今日持仓盈亏 <span class="${day >= 0 ? 'u' : 'd'}">${day >= 0 ? '+' : ''}${f(day)}</span></div>
     <div class="c sc"><table><tr><th>股票<th>数量<th>成本<th>现价<th>今日<th>盈亏</tr>${
-        k
-          .map((h) => {
-            const p = px(h.symbol),
-              g = (p - h.avg_cost) * h.qty,
-              c = chg(stk(h.symbol));
-            return `<tr onclick="pick('${h.symbol}')"><td>${h.symbol}<td>${f(h.qty)}<td>${f(h.avg_cost, 2)}<td>${f(p, 2)}<td class=${c.cls}>${c.sign}${f(c.pct, 2)}%<td class="${g >= 0 ? 'u' : 'd'}">${f(g)}</tr>`;
-          })
-          .join('') || '<tr><td>暂无持仓</tr>'
-      }</table></div><button class=bd onclick=clr()>全部清仓</button>`;
+          k
+            .map((h) => {
+              const p = px(h.symbol),
+                g = (p - h.avg_cost) * h.qty,
+                c = chg(stk(h.symbol));
+              return `<tr onclick="pick('${h.symbol}')"><td>${h.symbol}<td>${f(h.qty)}<td>${f(h.avg_cost, 2)}<td>${f(p, 2)}<td class=${c.cls}>${c.sign}${f(c.pct, 2)}%<td class="${g >= 0 ? 'u' : 'd'}">${f(g)}</tr>`;
+            })
+            .join('') || '<tr><td>暂无持仓</tr>'
+        }</table></div><button class=bd onclick=clr()>全部清仓</button>`
+      );
     };
     
     V.h = () =>
@@ -1762,14 +1799,14 @@
         const r = CKR(d),
           big = d % 7 == 0,
           st = d <= dn ? 'dn' : d == nx ? 'nx' : '';
-        return `<div class="ckc ${big ? 'bg' : ''} ${st}"><span class=ckd>第${d}天</span>${big ? `<b>🎁</b><b>${ckW(r[0])}金币</b><b>💎${r[1]}</b>` : `<b>💰</b><b>${ckW(r[0])}</b>`}${d <= dn ? '<i class=ckok>✅</i>' : ''}</div>`;
+        return `<div class="ckc ${big ? 'bg' : ''} ${st}"${d == nx ? ' onclick=ckGo() style="cursor:pointer"' : ''}><span class=ckd>第${d}天</span>${d == nx ? '<em class=cktap>👆 点击领取</em>' : ''}${big ? `<b>🎁</b><b>${ckW(r[0])}金币</b><b>💎${r[1]}</b>` : `<b>💰</b><b>${ckW(r[0])}</b>`}${d <= dn ? '<i class=ckok>✅</i>' : ''}</div>`;
       };
       const rows = [0, 1, 2, 3].map((w) => `<div class=ckrow>${[1, 2, 3, 4, 5, 6, 7].map((i) => cell(w * 7 + i)).join('')}</div>`).join('');
       const rw2 = nx ? CKR(nx) : null;
-      return `<div class=c><b>📅 每日签到</b> <span class=m>已累计签到 ${CK.total} 天 · 纽约时间 0 点刷新 · 漏签一天会从第 1 天重新开始</span>
+      return `<div class=c><b>📅 每日签到</b> <span class=m>已累计签到 ${CK.total} 天 · 纽约时间 0 点刷新 · 漏签不会重来，接着往下签</span>
     <div class=m style="margin-top:4px">当前进度：第 <b>${dn}</b> / 28 天（每 7 天一个大奖）</div></div>
     <div class=c>${rows}</div>
-    <div class=c>${nx ? `<button class="bu wide" style="font-size:17px" onclick=ckGo()>🎁 领取第 ${nx} 天奖励　+$${f(rw2[0])}${rw2[1] ? '　+💎' + rw2[1] : ''}</button>` : `<button class="off wide" disabled>✅ 今天已签到</button><p class=m style="text-align:center">下次签到还有 ${ckLeft()}</p>`}</div>`;
+    <div class=c>${nx ? `<p class=m style="text-align:center;margin:0">👆 点上面发光的第 <b>${nx}</b> 天格子领取　+$${f(rw2[0])}${rw2[1] ? '　+💎' + rw2[1] : ''}</p>` : `<p class=m style="text-align:center;margin:0">✅ 今天已签到 · 下次签到还有 ${ckLeft()}</p>`}</div>`;
     };
     /* ---------- 🎰 赌场：21点 ---------- */
     let BJ = null,
@@ -2203,7 +2240,7 @@
       ['v', 'VIP' + dotVip()],
       ['q', '📅 签到' + dotCk(), 1],
       ['m', '📈 行情', 1],
-      ['p', '💼 持仓', 1],
+      ['p', '💼 持仓' + dotDiv(), 1],
       ['l', '⚡ 合约', 1],
       ['a', '🏠 资产' + dotAsset(), 1],
       ['c', '🏢 公司', 1],
@@ -4101,6 +4138,7 @@
       $('rspw').value = '';
       FT = null;
       CK = null;
+      DV = null;
       BCLast = -1;
       BCQ = [];
       BI = {};
@@ -5506,7 +5544,11 @@
       '✅ 今天已签到': '✅ Checked in today',
       '下次签到还有 ': 'Next check-in in ',
       '已累计签到 ': 'Total check-ins: ',
-      ' 天 · 纽约时间 0 点刷新 · 漏签一天会从第 1 天重新开始': ' days · resets at 0:00 New York time · missing a day restarts from day 1',
+      ' 天 · 纽约时间 0 点刷新 · 漏签不会重来，接着往下签': ' days · resets at 0:00 New York time · missing a day does not reset, keep going',
+      '👆 点击领取': '👆 Tap to claim',
+      '👆 点上面发光的第 ': '👆 Tap the glowing day ',
+      ' 天格子领取': ' box to claim',
+      '✅ 今天已签到 · 下次签到还有 ': '✅ Checked in today · next check-in in ',
       '当前进度：第 ': 'Progress: day ',
       ' 天（每 7 天一个大奖）': ' (a big prize every 7 days)',
       签到成功: 'Checked in!',
@@ -5572,6 +5614,23 @@
       '📉 今日跌幅榜 Top 9': '📉 Top 9 Losers Today',
       '按今日开盘价计算，点击进入该股票': "Based on today's open · tap to open the stock",
       ' · 含控股溢价 +': ' · incl. control premium +',
+      '💰 股东分红': '💰 Dividends',
+      '每天纽约时间 0 点结算 · 年化 ÷ 365 · 持满一整期才有':
+        'Settled daily at 0:00 New York time · annual yield ÷ 365 · full period holding required',
+      '可领取 ': 'Claimable ',
+      '预计每天 +$': 'Est. per day +$',
+      暂时没有可领取的分红: 'No dividends to claim yet',
+      '💰 领取分红 +$': '💰 Claim dividends +$',
+      计息股数: 'Eligible shares',
+      年化股息率: 'Annual yield',
+      每股每天: 'Per share/day',
+      已累计: 'Accrued',
+      '你持有的股票里还没有会分红的公司。': 'None of your stocks pay dividends yet.',
+      '每股年分红 = 基准价 × 股息率（固定，不受股价涨跌影响）。中途卖出的部分和新买入的部分，要等持满下一期才开始计息。小型成长股不分红。':
+        'Annual dividend per share = base price × yield (fixed, not affected by price moves). Shares sold mid-period or newly bought start earning only after a full period. Small growth stocks pay none.',
+      '领取分红 $': 'Dividends claimed $',
+      '还没有可领取的分红（每天纽约时间 0 点结算，要持满一整期才有）':
+        'No dividends to claim yet (settled daily at 0:00 New York time; full period holding required)',
     };
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
     const ENRE = new RegExp(ENK.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
