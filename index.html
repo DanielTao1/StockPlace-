@@ -535,12 +535,13 @@
         $('hd').innerHTML = '';
         return;
       }
+      if (WCseen == null && !WC.busy && Date.now() - WC.t > 2000) chLoad();
       const lab = (AHR.find((r) => r[0] == ahd) || AHR[0])[2];
       const shell = `<div class=c style="margin:0"><div onclick="go('v')" style="float:left;margin:0 10px 0 0">${vipb(vlv(), 44)}</div><b>${nm(me.username, me.name_color)}</b> <button onclick=out() class=sm style="float:right;padding:4px 10px">退出</button><button onclick="setLang()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🌐 ${LANG == 'en' ? '中文' : 'EN'}</button><button onclick="codeBox()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🎁 礼包码${dotPack()}</button>
     <div style="clear:both"></div><div class=m style="margin-top:4px">总资产</div><div id=hv class=hv></div><div id=hdl></div>
     <svg id=hsv viewBox="0 0 300 64" preserveAspectRatio="none" style="width:100%;height:64px;display:block;margin:4px 0;touch-action:pan-y" onpointerdown="ahMove(event)" onpointermove="ahMove(event)" onpointerup="ahEnd()" onpointerleave="ahEnd()" onpointercancel="ahEnd()"></svg>
     <div class=r style="margin:0">${AHR.map((r) => `<button class="${r[0] == ahd ? 'on' : 'off'}" style="padding:5px 0;margin:0;font-size:13px" onclick="ahSet(${r[0]})">${r[1]}</button>`).join('')}</div>
-    <div style="margin-top:6px">💵 $${f(me.cash)} · 💎 ${f(me.diamonds)} <button onclick="home(me.username)" class=sm style="padding:4px 10px;margin-left:6px">信息家园</button></div></div>`;
+    <div style="margin-top:6px"><button onclick="go('w')" class=sm style="float:right;padding:4px 10px">💬 聊天${dotChat()}</button>💵 $${f(me.cash)} · 💎 ${f(me.diamonds)} <button onclick="home(me.username)" class=sm style="padding:4px 10px;margin-left:6px">信息家园</button></div></div>`;
       if (head.shell !== shell) {
         head.shell = shell;
         $('hd').innerHTML = shell;
@@ -1503,7 +1504,17 @@
       setTimeout(bcPoll, 300);
     }
     /* ----- 世界聊天 ----- */
-    let WC = { list: [], last: 0, t: 0, busy: 0 };
+    let WC = { list: [], last: 0, t: 0, busy: 0 },
+      WCseen = null;
+    const chKey = () => 'chs_' + (me ? me.id : '');
+    const chMark = () => {
+      if (WC.last > (WCseen || 0)) {
+        WCseen = WC.last;
+        LS.s(chKey(), WCseen);
+      } else if (WCseen == null) WCseen = WC.last;
+    };
+    const chUn = () => tab != 'w' && WCseen != null && WC.list.some((x) => x.id > WCseen && me && x.u != me.username);
+    const dotChat = () => (chUn() ? dR : '');
     const chHtml = () =>
       WC.list
         .map(
@@ -1521,6 +1532,7 @@
           WC.list = WC.list.concat(r.data).slice(-120);
           WC.last = WC.list[WC.list.length - 1].id;
           const el = $('cl');
+          if (tab == 'w') chMark();
           if (el && tab == 'w') {
             const nb = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
             el.innerHTML = chHtml();
@@ -1529,6 +1541,16 @@
         }
       } finally {
         WC.busy = 0;
+      }
+      if (WCseen == null) {
+        const sv = LS.g(chKey(), null);
+        WCseen = sv == null ? WC.last : +sv;
+      }
+      if (tab == 'w') chMark();
+      const un = chUn();
+      if (un !== chLoad.u) {
+        chLoad.u = un;
+        if (tab != 'w') head();
       }
     }
     async function chSend() {
@@ -1551,7 +1573,12 @@
     setInterval(() => {
       if (me && tab == 'w' && !document.hidden) chLoad();
     }, 3000);
+    setInterval(() => {
+      if (me && tab != 'w' && !document.hidden) chLoad();
+    }, 8000);
     V.w = () => {
+      chMark();
+      setTimeout(head, 0);
       if (Date.now() - WC.t > 2500)
         chLoad().then(() => {
           const el = $('cl');
@@ -2126,7 +2153,6 @@
       ['l', '⚡ 合约', 1],
       ['a', '🏠 资产' + dotAsset(), 1],
       ['c', '🏢 公司', 1],
-      ['w', '💬 聊天', 1],
       ['z', '🎰 赌场', 1],
       ['k', '🎒 背包' + dotBag(), 1],
       ['e', '🔄 交易所'],
@@ -4024,6 +4050,9 @@
       BCLast = -1;
       BCQ = [];
       BI = {};
+      WC = { list: [], last: 0, t: 0, busy: 0 };
+      WCseen = null;
+      chLoad.u = undefined;
       ADM = undefined;
       FL = [];
       FR = {};
