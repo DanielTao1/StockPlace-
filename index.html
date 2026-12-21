@@ -21,6 +21,18 @@
     @keyframes npk { 0%, 100% { text-shadow: 0 0 4px #ff6ec7, 0 0 8px #ff6ec788; } 50% { text-shadow: 0 0 9px #ffb3e0, 0 0 18px #ff6ec7; } }
     .ntf { color: #0abab5; font-weight: 700; animation: ntf 2s ease-in-out infinite; }
     @keyframes ntf { 0%, 100% { text-shadow: 0 0 4px #0abab5, 0 0 8px #0abab588; } 50% { text-shadow: 0 0 9px #81f5f0, 0 0 18px #0abab5; } }
+    .ckrow { display: grid; grid-template-columns: repeat(6, 1fr) 1.9fr; gap: 5px; margin: 5px 0; }
+    .ckc { position: relative; border-radius: 10px; padding: 6px 1px; text-align: center; font-size: 10px; line-height: 1.35; background: #8883; border: 1px solid #8884; overflow: hidden; }
+    .ckc b { display: block; font-size: 11px; }
+    .ckd { display: block; opacity: .75; }
+    .ckc.dn { opacity: .5; }
+    .ckok { position: absolute; right: 2px; top: 0; font-style: normal; font-size: 12px; }
+    .ckc.nx { border-color: #fbbf24; box-shadow: 0 0 12px #fbbf24cc; animation: ckp 1.4s ease-in-out infinite; }
+    @keyframes ckp { 50% { box-shadow: 0 0 20px #fbbf24; transform: scale(1.04); } }
+    .ckc.bg { background: linear-gradient(135deg, #fde68a, #f59e0b 45%, #fb7185); color: #3b1d00; border-color: #fff8; box-shadow: 0 0 10px #f59e0b88; }
+    .ckc.bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, #fff9 50%, transparent 65%); background-size: 250% 100%; animation: cks 2.6s linear infinite; pointer-events: none; }
+    @keyframes cks { from { background-position: 150% 0; } to { background-position: -150% 0; } }
+    .ckc.bg b { font-size: 11px; }
     .nrb { background: linear-gradient(90deg,#f33,#fa0,#fe3,#3d5,#3bf,#a5f,#f6c,#f33); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; font-weight: 700; animation: nrb 3s linear infinite; }
     @keyframes nrb { to { background-position: -200% 0; } }
     @keyframes fl { 0%, 90% { opacity: .1; } 93% { opacity: .35; } 96% { opacity: .03; } }
@@ -237,6 +249,7 @@
       CD = []; // 股票 / 持仓 / 合约 / K线
     let NQ = {};
     let ADM,
+      CK = null,
       WK = [],
       GL = [],
       RW = [],
@@ -573,6 +586,7 @@
       tab = 'm';
       resetSession();
       await ld(true);
+      ckLoad();
       fragTick();
       R(true);
     }
@@ -782,6 +796,10 @@
         ]);
         GL = g.data || [];
         RW = c.data || [];
+      }
+      if (tab == 'q') {
+        const r = await sb.rpc('checkin_state');
+        if (r.data) CK = r.data;
       }
       if (tab == 'x') {
         const r = await sb.from('transfers').select('*').order('created_at', { ascending: false }).limit(50);
@@ -1074,6 +1092,7 @@
       vip_upgrade: 'claim',
       use_vip_item: 'ok',
       claim_vip_daily: 'claim',
+      checkin_claim: 'claim',
       rename_company: 'ok',
       owner_news: 'news',
       buyback: 'buy',
@@ -1364,6 +1383,50 @@
     };
     
     /* ---------- 标签栏 ---------- */
+    /* ---------- 📅 每日签到（纽约时间，28 天循环） ---------- */
+    const CKR = (d) => ({ 7: [2e6, 100], 14: [3e6, 200], 21: [5e6, 333], 28: [8.88e6, 666] })[d] || [1e6, 0];
+    const ckW = (n) => (n >= 1e4 ? +(n / 1e4).toFixed(2) + '万' : f(n));
+    async function ckLoad() {
+      const r = await sb.rpc('checkin_state');
+      if (r.data) {
+        CK = r.data;
+        if (tab == 'q') R(true);
+        else ((head.last = null), R(true));
+      }
+    }
+    const ckGo = () =>
+      rp('checkin_claim', {}, '签到成功').then(async (ok) => {
+        if (ok) {
+          await ckLoad();
+        }
+      });
+    const ckLeft = () => {
+      const n = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })),
+        m = new Date(n);
+      m.setHours(24, 0, 0, 0);
+      const s = Math.max(0, Math.floor((m - n) / 1000));
+      return Math.floor(s / 3600) + ' 小时 ' + Math.floor((s % 3600) / 60) + ' 分钟';
+    };
+    V.q = () => {
+      if (!CK) {
+        ckLoad();
+        return '<div class=c>加载中…</div>';
+      }
+      const dn = CK.done,
+        nx = CK.claimed ? 0 : CK.next;
+      const cell = (d) => {
+        const r = CKR(d),
+          big = d % 7 == 0,
+          st = d <= dn ? 'dn' : d == nx ? 'nx' : '';
+        return `<div class="ckc ${big ? 'bg' : ''} ${st}"><span class=ckd>第${d}天</span>${big ? `<b>🎁</b><b>${ckW(r[0])}金币</b><b>💎${r[1]}</b>` : `<b>💰</b><b>${ckW(r[0])}</b>`}${d <= dn ? '<i class=ckok>✅</i>' : ''}</div>`;
+      };
+      const rows = [0, 1, 2, 3].map((w) => `<div class=ckrow>${[1, 2, 3, 4, 5, 6, 7].map((i) => cell(w * 7 + i)).join('')}</div>`).join('');
+      const rw2 = nx ? CKR(nx) : null;
+      return `<div class=c><b>📅 每日签到</b> <span class=m>已累计签到 ${CK.total} 天 · 纽约时间 0 点刷新 · 漏签一天会从第 1 天重新开始</span>
+    <div class=m style="margin-top:4px">当前进度：第 <b>${dn}</b> / 28 天（每 7 天一个大奖）</div></div>
+    <div class=c>${rows}</div>
+    <div class=c>${nx ? `<button class="bu wide" style="font-size:17px" onclick=ckGo()>🎁 领取第 ${nx} 天奖励　+$${f(rw2[0])}${rw2[1] ? '　+💎' + rw2[1] : ''}</button>` : `<button class="off wide" disabled>✅ 今天已签到</button><p class=m style="text-align:center">下次签到还有 ${ckLeft()}</p>`}</div>`;
+    };
     /* ---------- 🎰 赌场：21点 ---------- */
     let BJ = null,
       BJbusy = false,
@@ -1745,6 +1808,7 @@
       (CG == 'bac' ? V.bac() : V.bj());
     const TABS = (bad) => [
       ['v', 'VIP'],
+      ['q', '📅 签到' + (CK && !CK.claimed ? '🔴' : ''), 1],
       ['m', '📈 行情', 1],
       ['p', '💼 持仓', 1],
       ['l', '⚡ 合约', 1],
@@ -3627,6 +3691,7 @@
       msg('账号已重置，重新开始吧！');
       $('rspw').value = '';
       FT = null;
+      CK = null;
       ADM = undefined;
       FL = [];
       FR = {};
@@ -5016,6 +5081,19 @@
         'Name: 1-12 characters; letters, digits, Chinese and emoji are fine; no spaces and none of these symbols: < > " \' & ` $ % { } ( ) [ ] ; : / | \\',
       '已清空：所有玩家（含机器人）的资产、持仓、合约、记录都回到初始状态，账号、名字、好友保留':
         'Cleared: all players (bots included) are back to the initial state; accounts, names and friends are kept',
+      '📅 每日签到': '📅 Daily check-in',
+      '📅 签到': '📅 Check-in',
+      签到: 'Check-in',
+      '✅ 今天已签到': '✅ Checked in today',
+      '下次签到还有 ': 'Next check-in in ',
+      '已累计签到 ': 'Total check-ins: ',
+      ' 天 · 纽约时间 0 点刷新 · 漏签一天会从第 1 天重新开始': ' days · resets at 0:00 New York time · missing a day restarts from day 1',
+      '当前进度：第 ': 'Progress: day ',
+      ' 天（每 7 天一个大奖）': ' (a big prize every 7 days)',
+      签到成功: 'Checked in!',
+      '今天已经签到过了，明天（纽约时间 0 点后）再来': 'Already checked in today. Come back after 0:00 New York time.',
+      '签到成功！第 ': 'Checked in! Day ',
+      ' 天：+$': ': +$',
     };
     
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
