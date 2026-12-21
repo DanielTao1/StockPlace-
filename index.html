@@ -236,7 +236,8 @@
       CT = [],
       CD = []; // 股票 / 持仓 / 合约 / K线
     let NQ = {};
-    let WK = [],
+    let ADM,
+      WK = [],
       GL = [],
       RW = [],
       TX = [],
@@ -321,6 +322,11 @@
     };
     const NCP = { red: 300, orange: 300, yellow: 300, green: 300, purple: 300, pink: 999, tiffany: 999, rainbow: 1999 };
     const NCF = { pink: 'npk', tiffany: 'ntf', rainbow: 'nrb' };
+    const nameOk = (n) => {
+      const l = [...n].length;
+      return l >= 1 && l <= 12 && !/[<>"'&`$%{}()\[\];:\/|\\\s\u0000-\u001f]/.test(n);
+    };
+    const NAMEMSG = '名字 1-12 个字符，可以用中英文、数字、emoji；不能有空格，也不能有这些符号：< > " \' & ` $ % { } ( ) [ ] ; : / | \\';
     const nm = (n, c) =>
       c && NCF[c] ? `<span class=${NCF[c]}>${esc(n)}</span>` : c && NC[c] ? `<span style="color:${NC[c][1]}">${esc(n)}</span>` : esc(n);
     const dot = (n) => {
@@ -525,7 +531,7 @@
       $('hd').innerHTML = '';
       head.last = '';
       $('app').innerHTML =
-        `<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.21</h2><input id=un placeholder="用户名（2-12位中英文数字）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><button class="off wide" style="margin:6px 0 0" onclick=fp()>忘记密码？</button><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20。注册后会给你一个恢复码，请务必保存。</p></div>`;
+        `<div class=c style="max-width:360px;margin:60px auto"><h2>📈 股市大亨 v1.21</h2><input id=un placeholder="用户名（1-12个字符，可用emoji）"><input id=pw type=password placeholder="密码（至少6位）"><div class=r><button onclick="au(0)">登录</button><button onclick="au(1)">注册</button></div><button class="off wide" style="margin:6px 0 0" onclick=fp()>忘记密码？</button><p class=m>注册即送 $1,000,000 虚拟资金 + 💎20。注册后会给你一个恢复码，请务必保存。</p></div>`;
     }
     function fp() {
       $('app').innerHTML =
@@ -540,7 +546,8 @@
     async function au(reg) {
       const n = $('un').value.trim(),
         p = $('pw').value;
-      if (!/^[\w\u4e00-\u9fa5]{2,12}$/.test(n) || p.length < 6) return msg('用户名2-12位，密码至少6位');
+      if (!nameOk(n)) return msg(NAMEMSG);
+      if (p.length < 6) return msg('密码至少6位');
       const r = reg
         ? await sb.auth.signUp({ email: em(n), password: p, options: { data: { username: n } } })
         : await sb.auth.signInWithPassword({ email: em(n), password: p });
@@ -1124,7 +1131,7 @@
       eq = (k) => rp('equip_skin', { k }, '已切换'),
       doRename = () => {
         const n = $('rnn').value.trim();
-        if (!/^[\w\u4e00-\u9fa5]{2,12}$/.test(n)) return msg('用户名2-12位，只能是中英文、数字、下划线');
+        if (!nameOk(n)) return msg(NAMEMSG);
         if (
           !confirm(
             '确定改名为「' + n + '」吗？' + (me.rename_free_used ? '会消耗 1 张改名卡。' : '这是你的免费改名机会。') + '改名后请用新名字登录。',
@@ -1244,7 +1251,7 @@
     };
     
     V.u = () =>
-      `<div class=c><b>👤 账号</b><p class=m>用户名：${nm(me.username, me.name_color)}</p></div><div class=c><b>✏️ 改名</b><p class=m>${me.rename_free_used ? '免费改名已用完。每次改名消耗 1 张改名卡（商城购买），你有 <b>' + (+me.rename_cards || 0) + '</b> 张。' : '你有 <b>1 次免费改名</b>机会，之后每次需要 1 张改名卡（商城购买）。'}改名后请用新名字登录，资产和数据都不变。</p><input id=rnn placeholder="新用户名（2-12位中英文数字）"><button class=bu onclick=doRename() ${me.rename_free_used && !(+me.rename_cards > 0) ? 'disabled' : ''}>确认改名</button></div><div class=c><b>🔑 恢复码</b><p class=m>忘记密码时用它重置。重新生成后旧恢复码作废，请保存好。</p><button onclick=mrc()>生成 / 重新生成恢复码</button></div><div class=c><b style="color:var(--up)">⚠️ 删除账号</b><p class=m>永久删除账号及全部资产、持仓、合约和记录，无法恢复。需要输入密码确认。</p><input id=dp type=password placeholder="输入密码确认"><button class="bu wide" onclick=dacc()>永久删除账号</button></div>`;
+      `<div class=c><b>👤 账号</b><p class=m>用户名：${nm(me.username, me.name_color)}</p></div><div class=c><b>✏️ 改名</b><p class=m>${me.rename_free_used ? '免费改名已用完。每次改名消耗 1 张改名卡（商城购买），你有 <b>' + (+me.rename_cards || 0) + '</b> 张。' : '你有 <b>1 次免费改名</b>机会，之后每次需要 1 张改名卡（商城购买）。'}改名后请用新名字登录，资产和数据都不变。</p><input id=rnn placeholder="新用户名（1-12个字符，可用emoji）"><button class=bu onclick=doRename() ${me.rename_free_used && !(+me.rename_cards > 0) ? 'disabled' : ''}>确认改名</button></div><div class=c><b>🔑 恢复码</b><p class=m>忘记密码时用它重置。重新生成后旧恢复码作废，请保存好。</p><button onclick=mrc()>生成 / 重新生成恢复码</button></div><div class=c><b style="color:var(--up)">⚠️ 删除账号</b><p class=m>永久删除账号及全部资产、持仓、合约和记录，无法恢复。需要输入密码确认。</p><input id=dp type=password placeholder="输入密码确认"><button class="bu wide" onclick=dacc()>永久删除账号</button></div>`;
     
     /* ----- 合约部分平仓 ----- */
     let CCP = null;
@@ -3379,9 +3386,28 @@
       }
     });
     mbU();
-    V.o =
-      () => `<div class=c><b>🌐 语言</b><div class=r><button class="${LANG == 'zh' ? 'on' : 'off'}" onclick="setLang('zh')">中文</button><button class="${LANG == 'en' ? 'on' : 'off'}" onclick="setLang('en')">English</button></div></div>${resetCard()}<div class=c><b>🔊 音效</b> <span class=m>买入/卖出/兑换/奖励/新闻/爆仓/自动单</span><div class=r><button class="${sfxOn ? 'on' : 'off'}" onclick=tgS()>${sfxOn ? '音效：开' : '音效：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${vol}" oninput="vol=+this.value;LS.s('vol',vol)" style="padding:0"><div class=r><button class=off onclick="sfx('buy',1)">买入</button><button class=off onclick="sfx('sell',1)">卖出</button><button class=off onclick="sfx('ex',1)">兑换</button><button class=off onclick="sfx('claim',1)">奖励</button><button class=off onclick="sfx('drop',1)">碎片</button></div></div>
-    <div class=c><b>🎵 背景音乐</b><div class=r><button class="${musOn ? 'on' : 'off'}" onclick=tgM()>${musOn ? '音乐：开' : '音乐：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${mvol}" oninput="mvol=+this.value;LS.s('mvol',mvol);AU.volume=mvol;if(GEN)GEN.mg.gain.value=.35*mvol" style="padding:0"><div class=r><button class="${msrc == 'gen' ? 'on' : 'off'}" onclick="smu('gen')">内置轻音乐</button><button class="${msrc == 'file' ? 'on' : 'off'}" onclick="smu('file')">我的音乐</button></div><p class=m>当前：${msrc == 'file' && mfile ? mfile.name : '内置轻音乐'}</p><label style="display:block;text-align:center;padding:9px 12px;border-radius:8px;background:var(--ac);color:#fff;font-weight:600;margin:4px 0">📁 上传我的音乐（mp3/m4a/wav/flac，≤300MB）<input id=mf type=file accept="audio/*,.mp3,.m4a,.wav,.flac,.aac,.ogg" onchange="upM(this)" style="display:none"></label><p class=m>上传的音乐只保存在这台设备的浏览器里，不会上传到服务器；换设备需重新上传。</p></div>`;
+    const admChk = async () => {
+      ADM = false;
+      const r = await sb.rpc('is_admin');
+      ADM = r.data === true;
+      if (ADM) R(true);
+    };
+    const admWipe = () => {
+      if (
+        !confirm(
+          '⚠️ 确定清空【所有玩家】的数据吗？\n\n所有人（含机器人）的现金、持仓、合约、资产、VIP、记录都会回到初始状态，无法恢复！账号、名字、好友会保留。',
+        )
+      )
+        return;
+      return rp('admin_wipe_all', {}, '已清空');
+    };
+    V.o = () =>
+      (ADM === undefined && me && admChk(), '') +
+      `<div class=c><b>🌐 语言</b><div class=r><button class="${LANG == 'zh' ? 'on' : 'off'}" onclick="setLang('zh')">中文</button><button class="${LANG == 'en' ? 'on' : 'off'}" onclick="setLang('en')">English</button></div></div>${resetCard()}<div class=c><b>🔊 音效</b> <span class=m>买入/卖出/兑换/奖励/新闻/爆仓/自动单</span><div class=r><button class="${sfxOn ? 'on' : 'off'}" onclick=tgS()>${sfxOn ? '音效：开' : '音效：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${vol}" oninput="vol=+this.value;LS.s('vol',vol)" style="padding:0"><div class=r><button class=off onclick="sfx('buy',1)">买入</button><button class=off onclick="sfx('sell',1)">卖出</button><button class=off onclick="sfx('ex',1)">兑换</button><button class=off onclick="sfx('claim',1)">奖励</button><button class=off onclick="sfx('drop',1)">碎片</button></div></div>
+    <div class=c><b>🎵 背景音乐</b><div class=r><button class="${musOn ? 'on' : 'off'}" onclick=tgM()>${musOn ? '音乐：开' : '音乐：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${mvol}" oninput="mvol=+this.value;LS.s('mvol',mvol);AU.volume=mvol;if(GEN)GEN.mg.gain.value=.35*mvol" style="padding:0"><div class=r><button class="${msrc == 'gen' ? 'on' : 'off'}" onclick="smu('gen')">内置轻音乐</button><button class="${msrc == 'file' ? 'on' : 'off'}" onclick="smu('file')">我的音乐</button></div><p class=m>当前：${msrc == 'file' && mfile ? mfile.name : '内置轻音乐'}</p><label style="display:block;text-align:center;padding:9px 12px;border-radius:8px;background:var(--ac);color:#fff;font-weight:600;margin:4px 0">📁 上传我的音乐（mp3/m4a/wav/flac，≤300MB）<input id=mf type=file accept="audio/*,.mp3,.m4a,.wav,.flac,.aac,.ogg" onchange="upM(this)" style="display:none"></label><p class=m>上传的音乐只保存在这台设备的浏览器里，不会上传到服务器；换设备需重新上传。</p></div>` +
+      (ADM
+        ? `<div class=c style="border:1px solid #f0434388"><b>🛠️ 管理员</b><p class=m>只有你自己能看到这个按钮。</p><button class="bu wide" onclick=admWipe()>🗑️ 清空所有数据</button></div>`
+        : '');
     
     /* VIP 页：每日福利 + 等级/物品 + 福利一览 */
     const vipMain = V_VIP_BASE;
@@ -3601,6 +3627,7 @@
       msg('账号已重置，重新开始吧！');
       $('rspw').value = '';
       FT = null;
+      ADM = undefined;
       FL = [];
       FR = {};
       HD = {};
@@ -4973,6 +5000,22 @@
       蒂芙尼蓝: 'Tiffany blue',
       黄色: 'Yellow',
       没有这个颜色: 'No such color',
+      '⚠️ 确定清空【所有玩家】的数据吗？\n\n所有人（含机器人）的现金、持仓、合约、资产、VIP、记录都会回到初始状态，无法恢复！账号、名字、好友会保留。':
+        "⚠️ Clear ALL players' data?\n\nEveryone's (bots included) cash, holdings, contracts, assets, VIP and records return to the initial state. This cannot be undone! Accounts, names and friends are kept.",
+      '名字 1-12 个字符，可以用中英文、数字、emoji；不能有空格，也不能有这些符号：':
+        'Name: 1-12 characters; letters, digits, Chinese and emoji are fine; no spaces and none of these symbols: ',
+      '🛠️ 管理员': '🛠️ Admin',
+      '只有你自己能看到这个按钮。': 'Only you can see this button.',
+      '🗑️ 清空所有数据': '🗑️ Clear all data',
+      已清空: 'Cleared',
+      没有权限: 'No permission',
+      '新用户名（1-12个字符，可用emoji）': 'New username (1-12 characters, emoji allowed)',
+      '用户名（1-12个字符，可用emoji）': 'Username (1-12 characters, emoji allowed)',
+      密码至少6位: 'Password must be at least 6 characters',
+      '名字 1-12 个字符，可以用中英文、数字、emoji；不能有空格，也不能有这些符号：< > " \' & ` $ % { } ( ) [ ] ; : / | \\':
+        'Name: 1-12 characters; letters, digits, Chinese and emoji are fine; no spaces and none of these symbols: < > " \' & ` $ % { } ( ) [ ] ; : / | \\',
+      '已清空：所有玩家（含机器人）的资产、持仓、合约、记录都回到初始状态，账号、名字、好友保留':
+        'Cleared: all players (bots included) are back to the initial state; accounts, names and friends are kept',
     };
     
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
