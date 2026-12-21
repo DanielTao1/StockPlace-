@@ -1298,7 +1298,9 @@
     let BJ = null,
       BJbusy = false,
       BJbet = 1000,
-      BJnew = new Set();
+      BJnew = new Set(),
+      BJs = { lucky: 0, p213: 0, pp: 0 },
+      BJsc = 1000;
     const SU = ['♠', '♥', '♦', '♣'],
       RK = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
     const bjv = (c) => {
@@ -1368,11 +1370,37 @@
         BJbusy = false;
       }
     }
+    const bjSideTot = () => BJs.lucky + BJs.p213 + BJs.pp;
     const bjDeal = () => {
       BJbet = Math.floor(BJbet);
       if (!(BJbet >= 100 && BJbet <= 5e6)) return msg('下注范围 100 – 5,000,000 金币');
-      bjDo('bj_deal', { p_bet: BJbet });
+      const sd = {};
+      for (const k in BJs) if (BJs[k] > 0) sd[k] = BJs[k];
+      if (+me.cash < BJbet + bjSideTot()) return msg('金币不足（主注 + 边注）');
+      bjDo('bj_deal', { p_bet: BJbet, p_side: sd });
     };
+    const bjSAdd = (k) => {
+      BJs[k] = Math.min(1e6, BJs[k] + BJsc);
+      R(true);
+    };
+    const bjSClr = (k) => {
+      if (k) BJs[k] = 0;
+      else BJs = { lucky: 0, p213: 0, pp: 0 };
+      R(true);
+    };
+    const bjSChip = (n) => {
+      BJsc = n;
+      R(true);
+    };
+    const BJSD = [
+      [
+        'lucky',
+        '🍀 幸运女士 Lucky Ladies',
+        '首两张牌合计 20 点：4:1 · 同花 20 点 9:1 · 同点同花 20 点 19:1 · 红桃Q对子 200:1 · 红桃Q对子且庄家 Blackjack 1000:1',
+      ],
+      ['p213', '🃏 21+3', '你的两张牌 + 庄家明牌：同花 5:1 · 顺子 10:1 · 三条 30:1 · 同花顺 40:1 · 同花三条 100:1'],
+      ['pp', '👯 完美对子 Perfect Pairs', '你的两张牌是对子：混色对 5:1 · 同色对 12:1 · 完美对（同花同点）25:1'],
+    ];
     const bjAct = (a) => bjDo('bj_play', { p_act: a });
     const bjBet = (n) => {
       BJbet = Math.max(100, Math.min(5e6, Math.floor(n)));
@@ -1408,12 +1436,18 @@
         const last = done
           ? `<div class="bjres ${B.net > 0 ? 'u' : B.net < 0 ? 'd' : ''}">本局 ${B.net > 0 ? '赢 +' : B.net < 0 ? '输 -' : '持平 '}$${f(Math.abs(B.net))}</div>`
           : '';
+        const sp = `<details ${bjSideTot() ? 'open' : ''}><summary><b>🎲 边注 Side Bets</b> <span class=m>（可选 · 每个最多 $1,000,000${bjSideTot() ? ' · 共 $' + f(bjSideTot()) : ''}）</span></summary><div class=r style="margin:6px 0;flex-wrap:wrap">${[100, 1000, 10000, 100000, 1000000].map((n) => `<button class="${BJsc == n ? 'on' : 'off'}" style="padding:6px 4px;margin:2px;flex:1 0 15%" onclick="bjSChip(${n})">${n >= 1e6 ? '1M' : n >= 1e3 ? n / 1e3 + 'K' : n}</button>`).join('')}</div>${BJSD.map(([k, n, d]) => `<div class=c style="margin:4px 0;padding:8px"><div class=r><b style="flex:1">${n}</b><span class="${BJs[k] ? 'u' : 'm'}" style="flex:none">${BJs[k] ? '$' + f(BJs[k]) : '未下注'}</span></div><p class=m style="margin:4px 0;font-size:12px">${d}</p><div class=r><button class=bu style="margin:0" onclick="bjSAdd('${k}')" ${BJs[k] >= 1e6 ? 'disabled' : ''}>＋ $${f(BJsc)}</button><button class=off style="margin:0;flex:none" onclick="bjSClr('${k}')">清除</button></div></div>`).join('')}${bjSideTot() ? `<button class=off style="width:100%" onclick="bjSClr()">清除全部边注</button>` : ''}</details>`;
         ctl =
           last +
-          `<div class=r style="margin:6px 0;flex-wrap:wrap">${[100, 1000, 10000, 100000, 1000000].map((n) => `<button class="${BJbet == n ? 'on' : 'off'}" style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${n})">${n >= 1e6 ? '1M' : n >= 1e3 ? n / 1e3 + 'K' : n}</button>`).join('')}<button class=off style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${Math.floor(bal / 4)})">¼ 资金</button><button class=off style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${Math.floor(bal / 2)})">½ 资金</button></div><input id=bjin type=number placeholder="自定义下注（100 – 5,000,000）" value="${BJbet}" oninput="BJbet=Math.floor(+this.value)"><button class="bu wide" style="font-size:17px" onclick="bjDeal()" ${bal < 100 ? 'disabled' : ''}>🃏 ${done ? '再来一局' : '发牌'}　$${f(BJbet)}</button>`;
+          sp +
+          `<div class=r style="margin:6px 0;flex-wrap:wrap">${[100, 1000, 10000, 100000, 1000000].map((n) => `<button class="${BJbet == n ? 'on' : 'off'}" style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${n})">${n >= 1e6 ? '1M' : n >= 1e3 ? n / 1e3 + 'K' : n}</button>`).join('')}<button class=off style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${Math.floor(bal / 4)})">¼ 资金</button><button class=off style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${Math.floor(bal / 2)})">½ 资金</button></div><input id=bjin type=number placeholder="自定义下注（100 – 5,000,000）" value="${BJbet}" oninput="BJbet=Math.floor(+this.value)"><button class="bu wide" style="font-size:17px" onclick="bjDeal()" ${bal < 100 ? 'disabled' : ''}>🃏 ${done ? '再来一局' : '发牌'}　$${f(BJbet)}${bjSideTot() ? ' + 边注 $' + f(bjSideTot()) : ''}</button>`;
       }
+      const sideRes =
+        B.side && B.side.items
+          ? `<div class=c><b>🎲 边注结果</b>${B.side.items.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${(BJSD.find((d) => d[0] == x.k) || [0, x.k])[1]} · $${f(x.bet)}</span><b class="${x.mult > 0 ? 'u' : 'd'}" style="flex:none">${x.label}　${x.mult > 0 ? '+' + f(x.bet * x.mult) : '-' + f(x.bet)}</b></div>`).join('')}</div>`
+          : '';
       return `<div class=c><b>🎰 赌场 · 21点 Blackjack</b><br><span class=m>用金币下注 · 余额 $${f(bal)} · 已玩 ${f(B.rounds || 0)} 局 · 累计 <span class="${(B.net_total || 0) >= 0 ? 'u' : 'd'}">${(B.net_total || 0) >= 0 ? '+' : ''}${f(B.net_total || 0)}</span></span></div>
-    <div class=felt>${dealerH}${hands}</div><div class=c>${ctl}</div>
+    <div class=felt>${dealerH}${hands}</div>${sideRes}<div class=c>${ctl}</div>
     <div class=c><details><summary><b>📖 规则（和赌场一样）</b></summary><div class=m style="line-height:1.7;margin-top:6px">
     • <b>6 副牌</b>，发到约 75% 洗牌。目标：点数比庄家大但不超过 21。A=1 或 11，J/Q/K=10。<br>
     • <b>Blackjack</b>（A+10点牌）赔 <b>3:2</b>；庄家也有则平局。分牌后的 21 点只算普通 21，赔 1:1。<br>
@@ -1422,7 +1456,11 @@
     • <b>分牌 Split</b>：两张点数相同（10/J/Q/K 都算 10）可分成两手，最多 4 手；A 分牌后每手只发 1 张牌且不能再分。<br>
     • <b>保险 Insurance</b>：庄家亮 A 时可买（本金的一半），庄家 Blackjack 赔 2:1。<br>
     • <b>投降 Surrender</b>：第一手牌第一个动作可投降，退回一半本金（庄家有 Blackjack 时不能投降）。<br>
-    • 下注 $100 – $5,000,000。游戏币是虚拟的，仅供娱乐。</div></details></div>`;
+    • <b>边注 Side Bets</b>（和赌场一样，发牌时一起下注，立刻开奖，和主牌输赢无关；每个边注 $100 – $1,000,000）：<br>
+    　🍀 <b>幸运女士</b>：首两张牌合计 20 点赔 4:1；同花 20 点 9:1；同点同花 20 点 19:1；<b>两张红桃Q 赔 200:1</b>；两张红桃Q 且庄家是 Blackjack 赔 <b>1000:1</b>。<br>
+    　🃏 <b>21+3</b>：你的两张牌加庄家明牌组成三张牌：同花 5:1；顺子 10:1（A 可当高或低，K-A-2 不算）；三条 30:1；同花顺 40:1；同花三条 100:1。<br>
+    　👯 <b>完美对子</b>：你的前两张牌是对子：混色 5:1；同色不同花 12:1；同花同点 25:1。<br>
+    • 主注下注 $100 – $5,000,000。游戏币是虚拟的，仅供娱乐。</div></details></div>`;
     };
     /* ---------- 🌙☀️ 百家乐 ---------- */
     let BAC = null,
@@ -2036,10 +2074,10 @@
       const fams = (FT && FT.fams) || [],
         v = +me.vip || 0;
       if (!fams.length)
-        return `<div class=c><b>🧩 碎片产出</b><p class=m>拥有房子、商铺、汽车后，每个等级每5分钟判定一次，拥有几件该等级资产就判定几次（概率 30% + VIP×6%，最高 90%）。买一件资产就会开始产出！</p></div>`;
+        return `<div class=c><b>🧩 碎片产出</b><p class=m>拥有房子、商铺、汽车后，每个等级每30分钟判定一次，拥有几件该等级资产就判定几次（概率 30% + VIP×6%，最高 90%）。买一件资产就会开始产出！</p></div>`;
       const tot = fams.reduce((s, a) => s + a.pending.reduce((x, y) => x + y, 0), 0);
       return `<div class=c><b>🧩 碎片产出</b> <span class=m>每次掉落率 <b>${f((FT.p || 0.3) * 100, 0)}%</b>（30% + VIP${v}×6%，最高 90%）</span>
-    <p class=m>每件资产每5分钟各掷一次骰，一次可能掉多张。掉落的碎片先放在这里，<b>手动领取</b>后进入背包，集齐 1-3 号就能合成。</p>
+    <p class=m>每件资产每30分钟各掷一次骰，一次可能掉多张。掉落的碎片先放在这里，<b>手动领取</b>后进入背包，集齐 1-3 号就能合成。</p>
     ${tot ? `<button class="bu wide" onclick="claimFr()">🎁 全部领取（${tot} 张）</button>` : ''}
     ${fams
       .map((a) => {
@@ -2098,7 +2136,7 @@
           const a = (FT.fams || []).find((x) => x.fam == e.dataset.cd);
           if (a)
             e.textContent = mmss(
-              (((a.next_in - (Date.now() - FTat) / 1000) % ((FT && FT.step) || 300)) + ((FT && FT.step) || 300)) % ((FT && FT.step) || 300),
+              (((a.next_in - (Date.now() - FTat) / 1000) % ((FT && FT.step) || 1800)) + ((FT && FT.step) || 1800)) % ((FT && FT.step) || 1800),
             );
         });
     }
@@ -2192,7 +2230,7 @@
       ['shop', '商铺', '🏪'],
     ];
     const NEED = [100, 500, 1000, 3000, 6000, 10000, 30000, 60000, 100000, 200000],
-      XPV = [100, 500, 2000],
+      XPV = [50, 250, 1000],
       TN = ['普通', '高级', '豪华'],
       VP = [
         ['#9ca3af', '#4b5563'],
@@ -3519,7 +3557,7 @@
       别的玩家转给你的金币会先放在这里: 'Coins sent to you by other players wait here first',
       的控股溢价卖出你持有的全部股份: ' control premium, selling all your shares',
       的控股溢价卖出你的全部股份: ' control premium, selling all your shares',
-      每个等级每5分钟判定一次: 'Each tier is rolled every 5 minutes',
+      每个等级每30分钟判定一次: 'Each tier is rolled every 30 minutes',
       拥有几件该等级资产就判定几次: 'once per owned asset of that tier',
       每个等级每分钟都有机会掉落碎片: 'every tier has a chance to drop fragments each minute',
       上传的音乐只保存在这台设备的浏览器里: "Uploaded music is stored only in this device's browser",
@@ -3642,9 +3680,9 @@
       '只有持股51%以上的大股东才能出售公司': 'Only a holder of 51% or more can sell the company',
       持股满72小时: 'held for 72 hours',
       到账: 'credited',
-      每5分钟: 'every 5 minutes',
+      每30分钟: 'every 30 minutes',
       每次掉落率: 'Drop rate per roll',
-      每件资产每5分钟各掷一次骰: 'Each asset rolls once every 5 minutes',
+      每件资产每30分钟各掷一次骰: 'Each asset rolls once every 30 minutes',
       一次可能掉多张: 'several fragments can drop at once',
       碎片来自资产产出: 'Fragments come from asset production',
       碎片来自: 'Fragments come from',
@@ -4701,6 +4739,68 @@
       '好运来 🍀': 'Good luck 🍀',
       你抽中了: 'You won the',
       '概率的奖励，金币和钻石已到账。': 'chance prize. Coins and diamonds have been added.',
+      '🍀 幸运女士 Lucky Ladies': '🍀 Lucky Ladies',
+      '🎲 边注 Side Bets': '🎲 Side Bets',
+      '🎲 边注结果': '🎲 Side bet results',
+      '👯 完美对子 Perfect Pairs': '👯 Perfect Pairs',
+      '（可选 · 每个最多 $': '(optional · max $',
+      每个最多: 'max each',
+      可选: 'optional',
+      '共 $': 'total $',
+      未下注: 'No bet',
+      '＋ $': '＋ $',
+      清除全部边注: 'Clear all side bets',
+      清除: 'Clear',
+      边注: 'Side bet',
+      '金币不足（主注 + 边注）': 'Not enough coins (main bet + side bets)',
+      '首两张牌合计 20 点：4:1 · 同花 20 点 9:1 · 同点同花 20 点 19:1 · 红桃Q对子 200:1 · 红桃Q对子且庄家 Blackjack 1000:1':
+        'Your first two cards total 20: 4:1 · suited 20: 9:1 · matched suited 20: 19:1 · pair of Q♥: 200:1 · pair of Q♥ with dealer Blackjack: 1000:1',
+      '你的两张牌 + 庄家明牌：同花 5:1 · 顺子 10:1 · 三条 30:1 · 同花顺 40:1 · 同花三条 100:1':
+        'Your two cards + dealer upcard: flush 5:1 · straight 10:1 · three of a kind 30:1 · straight flush 40:1 · suited trips 100:1',
+      '你的两张牌是对子：混色对 5:1 · 同色对 12:1 · 完美对（同花同点）25:1':
+        'Your two cards are a pair: mixed 5:1 · colored 12:1 · perfect (same suit) 25:1',
+      '• 边注 Side Bets': '• Side Bets',
+      '（和赌场一样，发牌时一起下注，立刻开奖，和主牌输赢无关；每个边注 $100 – $1,000,000）：':
+        ' (like a casino: placed with your bet, paid instantly, independent of the hand; each $100 – $1,000,000):',
+      幸运女士: 'Lucky Ladies',
+      '首两张牌合计 20 点赔 4:1；同花 20 点 9:1；同点同花 20 点 19:1；':
+        'first two cards total 20 pays 4:1; suited 20 9:1; matched suited 20 19:1; ',
+      '两张红桃Q 赔 200:1': 'pair of Q♥ pays 200:1',
+      '；两张红桃Q 且庄家是 Blackjack 赔 ': '; pair of Q♥ with dealer Blackjack pays ',
+      '你的两张牌加庄家明牌组成三张牌：同花 5:1；顺子 10:1（A 可当高或低，K-A-2 不算）；三条 30:1；同花顺 40:1；同花三条 100:1。':
+        'your two cards plus the dealer upcard: flush 5:1; straight 10:1 (A high or low, K-A-2 does not count); three of a kind 30:1; straight flush 40:1; suited trips 100:1.',
+      完美对子: 'Perfect Pairs',
+      '你的前两张牌是对子：混色 5:1；同色不同花 12:1；同花同点 25:1。':
+        'your first two cards are a pair: mixed 5:1; same color 12:1; same suit 25:1.',
+      '• 主注下注 $100 – $5,000,000。游戏币是虚拟的，仅供娱乐。': '• Main bet $100 – $5,000,000. Coins are virtual, for fun only.',
+      主注下注: 'Main bet',
+      ' + 边注 $': ' + side bets $',
+      边注结果: 'Side bet results',
+      主注: 'Main bet',
+      '每个边注下注 100 – 1,000,000 金币（不下注填 0）': 'Each side bet must be 100 – 1,000,000 coins (0 for none)',
+      边注金额无效: 'Invalid side bet amount',
+      '金币不足（主注 + 边注共需 ': 'Not enough coins (main + side bets need ',
+      '红桃Q对子 + 庄家Blackjack 1000倍': 'Pair of Q♥ + dealer Blackjack 1000×',
+      '红桃Q对子 200倍': 'Pair of Q♥ 200×',
+      '同点同花20点 19倍': 'Matched suited 20 19×',
+      '同花20点 9倍': 'Suited 20 9×',
+      '20点 4倍': 'Total 20 4×',
+      '同花三条 100倍': 'Suited trips 100×',
+      '三条 30倍': 'Three of a kind 30×',
+      '同花顺 40倍': 'Straight flush 40×',
+      '顺子 10倍': 'Straight 10×',
+      '同花 5倍': 'Flush 5×',
+      '完美对子 25倍': 'Perfect pair 25×',
+      '同色对子 12倍': 'Colored pair 12×',
+      '混色对子 5倍': 'Mixed pair 5×',
+      未中: 'No win',
+      '获得 ': 'Gained ',
+      ' 点 VIP 经验': ' VIP XP',
+      '物品数量不足（拥有 ': 'Not enough items (you have ',
+      无效的物品等级: 'Invalid item tier',
+      '和赌场一样，发牌时一起下注，立刻开奖，和主牌输赢无关；每个边注 ':
+        'like a casino: placed with your bet, paid instantly, independent of the hand; each side bet ',
+      '两张红桃Q 且庄家是 Blackjack 赔 ': 'pair of Q♥ with dealer Blackjack pays ',
     };
     
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
