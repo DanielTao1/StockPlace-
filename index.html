@@ -17,6 +17,12 @@
     #deco { position: fixed; inset: 0; z-index: 0; overflow: hidden; opacity: .1; font-size: 30px; line-height: 50px; letter-spacing: 16px; pointer-events: none; word-break: break-all; }
     #fx { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; --H: 100vh; }
     .fl { animation: fl 3s infinite; }
+    .npk { color: #ff6ec7; font-weight: 700; animation: npk 2s ease-in-out infinite; }
+    @keyframes npk { 0%, 100% { text-shadow: 0 0 4px #ff6ec7, 0 0 8px #ff6ec788; } 50% { text-shadow: 0 0 9px #ffb3e0, 0 0 18px #ff6ec7; } }
+    .ntf { color: #0abab5; font-weight: 700; animation: ntf 2s ease-in-out infinite; }
+    @keyframes ntf { 0%, 100% { text-shadow: 0 0 4px #0abab5, 0 0 8px #0abab588; } 50% { text-shadow: 0 0 9px #81f5f0, 0 0 18px #0abab5; } }
+    .nrb { background: linear-gradient(90deg,#f33,#fa0,#fe3,#3d5,#3bf,#a5f,#f6c,#f33); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; font-weight: 700; animation: nrb 3s linear infinite; }
+    @keyframes nrb { to { background-position: -200% 0; } }
     @keyframes fl { 0%, 90% { opacity: .1; } 93% { opacity: .35; } 96% { opacity: .03; } }
     @keyframes fzD { 0% { transform: translate(0, -30px) rotate(0); } 100% { transform: translate(18px, calc(var(--H, 320px) + 30px)) rotate(300deg); } }
     @keyframes fzU { 0% { transform: translate(0, calc(var(--H, 320px) + 20px)); } 100% { transform: translate(16px, -40px) rotate(40deg); } }
@@ -303,6 +309,20 @@
         0,
       ) +
       MYA.reduce((s, u) => s + val(u, catOf(u.item_id)), 0);
+    const NC = {
+      red: ['红色', '#ff0000'],
+      orange: ['橙色', '#ff9800'],
+      yellow: ['黄色', '#ffd600'],
+      green: ['绿色', '#22c55e'],
+      purple: ['紫色', '#a855f7'],
+      pink: ['粉色', '#ff6ec7'],
+      tiffany: ['蒂芙尼蓝', '#0abab5'],
+      rainbow: ['彩虹', ''],
+    };
+    const NCP = { red: 300, orange: 300, yellow: 300, green: 300, purple: 300, pink: 999, tiffany: 999, rainbow: 1999 };
+    const NCF = { pink: 'npk', tiffany: 'ntf', rainbow: 'nrb' };
+    const nm = (n, c) =>
+      c && NCF[c] ? `<span class=${NCF[c]}>${esc(n)}</span>` : c && NC[c] ? `<span style="color:${NC[c][1]}">${esc(n)}</span>` : esc(n);
     const dot = (n) => {
       const w = WK.find((x) => x.username == n);
       return w && w.rnk <= 10 ? (w.claimed ? '🟢' : '🔴') : '';
@@ -479,7 +499,7 @@
         return;
       }
       const lab = (AHR.find((r) => r[0] == ahd) || AHR[0])[2];
-      const shell = `<div class=c style="margin:0"><div onclick="go('v')" style="float:left;margin:0 10px 0 0">${vipb(vlv(), 44)}</div><b>${esc(me.username)}</b> <button onclick=out() class=sm style="float:right;padding:4px 10px">退出</button><button onclick="setLang()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🌐 ${LANG == 'en' ? '中文' : 'EN'}</button><button onclick="codeBox()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🎁 礼包码</button>
+      const shell = `<div class=c style="margin:0"><div onclick="go('v')" style="float:left;margin:0 10px 0 0">${vipb(vlv(), 44)}</div><b>${nm(me.username, me.name_color)}</b> <button onclick=out() class=sm style="float:right;padding:4px 10px">退出</button><button onclick="setLang()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🌐 ${LANG == 'en' ? '中文' : 'EN'}</button><button onclick="codeBox()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🎁 礼包码</button>
     <div style="clear:both"></div><div class=m style="margin-top:4px">总资产</div><div id=hv class=hv></div><div id=hdl></div>
     <svg id=hsv viewBox="0 0 300 64" preserveAspectRatio="none" style="width:100%;height:64px;display:block;margin:4px 0;touch-action:pan-y" onpointerdown="ahMove(event)" onpointermove="ahMove(event)" onpointerup="ahEnd()" onpointerleave="ahEnd()" onpointercancel="ahEnd()"></svg>
     <div class=r style="margin:0">${AHR.map((r) => `<button class="${r[0] == ahd ? 'on' : 'off'}" style="padding:5px 0;margin:0;font-size:13px" onclick="ahSet(${r[0]})">${r[1]}</button>`).join('')}</div>
@@ -1027,6 +1047,10 @@
       claim_gift: 'claim',
       send_gift: 'sell',
       friend_add: 'ok',
+      rename_me: 'claim',
+      buy_name_color: 'buy',
+      buy_rename_card: 'buy',
+      set_name_color: 'ok',
       friend_accept: 'claim',
       friend_remove: 'ok',
       open_contract: 'buy',
@@ -1098,6 +1122,20 @@
       exch = () => rp('exchange_diamonds', { n: Math.floor(+$('ex').value) }, '兑换成功'),
       buy = (k) => rp('buy_skin', { k }, '已购买并使用'),
       eq = (k) => rp('equip_skin', { k }, '已切换'),
+      doRename = () => {
+        const n = $('rnn').value.trim();
+        if (!/^[\w\u4e00-\u9fa5]{2,12}$/.test(n)) return msg('用户名2-12位，只能是中英文、数字、下划线');
+        if (
+          !confirm(
+            '确定改名为「' + n + '」吗？' + (me.rename_free_used ? '会消耗 1 张改名卡。' : '这是你的免费改名机会。') + '改名后请用新名字登录。',
+          )
+        )
+          return;
+        return rp('rename_me', { p_name: n }, '改名成功');
+      },
+      nbuy = (k) => rp('buy_name_color', { p_key: k }, '已购买'),
+      nuse = (k) => rp('set_name_color', { p_key: k || '' }, '已使用'),
+      nrc = (n) => rp('buy_rename_card', { p_n: n }, '已购买'),
       fAdd = () => rp('friend_add', { p_name: $('fn').value.trim() }, '已发送'),
       fAcc = (n) => rp('friend_accept', { p_name: n }, '已同意'),
       fDel = (n) => rp('friend_remove', { p_name: n }, '已删除'),
@@ -1163,13 +1201,22 @@
         d = rw(wr),
         cl = mw && mw.claimed;
       const row = (x) =>
-        `<tr class="${x.username == me.username ? 'on' : ''}" onclick="home('${esc(x.username)}')"><td>${x.rnk < 4 ? ['🥇', '🥈', '🥉'][x.rnk - 1] : x.rnk}<td>${x.is_bot ? '🤖 ' : ''}${esc(x.username)} ${x.vip == null ? '' : `<span class=badge>${vn(+x.vip)}</span>`} ${dot(x.username)}<td>${w ? (x.pct >= 0 ? '+' : '') + f(x.pct * 100, 2) + '%<br><span class=m>$' + f(x.total) + '</span>' : '$' + f(x.total)}</tr>`;
+        `<tr class="${x.username == me.username ? 'on' : ''}" onclick="home('${esc(x.username)}')"><td>${x.rnk < 4 ? ['🥇', '🥈', '🥉'][x.rnk - 1] : x.rnk}<td>${x.is_bot ? '🤖 ' : ''}${nm(x.username, x.name_color)} ${x.vip == null ? '' : `<span class=badge>${vn(+x.vip)}</span>`} ${dot(x.username)}<td>${w ? (x.pct >= 0 ? '+' : '') + f(x.pct * 100, 2) + '%<br><span class=m>$' + f(x.total) + '</span>' : '$' + f(x.total)}</tr>`;
       return `<div class=c><div class=r><button class="${w ? '' : 'on'}" onclick="bd='g';go('b')">🌍 全球榜</button><button class="${w ? 'on' : ''}" onclick="bd='w';go('b')">📅 每周榜</button></div><table>${L.slice(0, 30).map(row).join('') || '<tr><td>暂无数据</tr>'}</table><p class=m>👆 点击玩家，查看 VIP 等级和他的家园 · 榜单每 30 秒更新一次 · 🤖 = 机器人玩家（和真人一起排名）</p></div>
     <div class=c><b>🎁 每周排名奖励</b><p class=m>周榜第1名💎1000 · 第2名💎600 · 第3名💎300 · 4-10名💎100 · 🔴可领取 🟢已领取</p>我的周榜排名：${wr ? '第 ' + wr + ' 名' : '暂无'}，可领 💎${d}<br><button onclick=claim() ${cl || !d ? 'disabled' : ''}>${cl ? '🟢 本周已领取' : d ? '🔴 领取奖励' : '未上榜'}</button><table>${RW.map((r) => `<tr><td>第${r.week}周<td>第${r.rnk}名<td>💎${r.diamonds}<td>${tm(r.created_at)}</tr>`).join('')}</table></div>`;
     };
     
     V.s =
-      () => `<div class=c><b>💎→💰 兑换金币</b> <span class=m>1💎 = 20,000金币</span><div class=r><input id=ex type=number min=1 placeholder="钻石数"><button onclick=exch()>兑换</button></div></div>
+      () => `<div class=c><b>✏️ 改名卡</b> <span class=m>你有 ${+me.rename_cards || 0} 张 · 每人免费改名 1 次，之后每次用 1 张</span><div class=r><button onclick="nrc(1)">买 1 张 💎200</button><button class=off onclick="nrc(5)">买 5 张 💎1000</button></div></div>
+    <div class=c><b>🎨 名字颜色</b> <span class=m>排行榜、股东排名、好友等处显示你的名字颜色。粉色和蒂芙尼蓝带发光特效，彩虹带渐变流动特效。</span><div class=g style="margin-top:8px">${Object.entries(
+        NC,
+      )
+        .map(([k, v]) => {
+          const o = (me.name_colors || []).includes(k);
+          return `<div class=c style="text-align:center"><div class=big>${nm(v[0], k)}</div><span class=m>${o ? '已拥有' : '💎' + NCP[k]}</span><br>${me.name_color == k ? '<button disabled>使用中</button>' : o ? `<button onclick="nuse('${k}')">使用</button>` : `<button onclick="nbuy('${k}')">购买</button>`}</div>`;
+        })
+        .join('')}</div>${me.name_color ? '<button class=off onclick="nuse(\'\')">恢复默认颜色</button>' : ''}</div>
+    <div class=c><b>💎→💰 兑换金币</b> <span class=m>1💎 = 20,000金币</span><div class=r><input id=ex type=number min=1 placeholder="钻石数"><button onclick=exch()>兑换</button></div></div>
     <div class=g>${Object.entries(SK)
         .map(([k, s]) => {
           const o = me.skins.includes(k);
@@ -1186,7 +1233,7 @@
       const fr = FL.filter((x) => x.st == 'friend'),
         inn = FL.filter((x) => x.st == 'in'),
         out = FL.filter((x) => x.st == 'out');
-      return `<div class=c><b>👥 好友</b> <span class=m>只能转金币给好友</span><div class=r><input id=fn placeholder="对方用户名" style="margin:0"><button class=bu style="flex:none;margin:0" onclick=fAdd()>加好友</button></div>${inn.length ? '<p class=m style="margin:8px 0 2px">收到的申请</p>' : ''}${inn.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${esc(x.name)}</span><button class=bu style="flex:none;margin:0" onclick="fAcc('${esc(x.name)}')">同意</button><button class=off style="flex:none;margin:0" onclick="fDel('${esc(x.name)}')">拒绝</button></div>`).join('')}${fr.length ? '<p class=m style="margin:8px 0 2px">我的好友</p>' : ''}${fr.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${esc(x.name)}</span><button class=off style="flex:none;margin:0" onclick="fDel('${esc(x.name)}')">删除</button></div>`).join('')}${out.length ? '<p class=m style="margin:8px 0 2px">等待对方同意：' + out.map((x) => esc(x.name)).join('、') + '</p>' : ''}</div>
+      return `<div class=c><b>👥 好友</b> <span class=m>只能转金币给好友</span><div class=r><input id=fn placeholder="对方用户名" style="margin:0"><button class=bu style="flex:none;margin:0" onclick=fAdd()>加好友</button></div>${inn.length ? '<p class=m style="margin:8px 0 2px">收到的申请</p>' : ''}${inn.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${nm(x.name, x.color)}</span><button class=bu style="flex:none;margin:0" onclick="fAcc('${esc(x.name)}')">同意</button><button class=off style="flex:none;margin:0" onclick="fDel('${esc(x.name)}')">拒绝</button></div>`).join('')}${fr.length ? '<p class=m style="margin:8px 0 2px">我的好友</p>' : ''}${fr.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${nm(x.name, x.color)}</span><button class=off style="flex:none;margin:0" onclick="fDel('${esc(x.name)}')">删除</button></div>`).join('')}${out.length ? '<p class=m style="margin:8px 0 2px">等待对方同意：' + out.map((x) => esc(x.name)).join('、') + '</p>' : ''}</div>
     <div class=c><b>💸 转金币</b> <span class=m>对方需在背包领取</span><p class=m>只能转给好友 · 24 小时最多转出 $1,000,000 · 新账号注册满 48 小时后才能转账</p><select id=to>${fr.length ? fr.map((x) => `<option>${esc(x.name)}</option>`).join('') : '<option value="">（先添加好友）</option>'}</select><input id=am type=number placeholder="金额"><button onclick=send()>转账</button></div>
     <div class="c sc"><table>${
         TX.map((r) => {
@@ -1197,7 +1244,7 @@
     };
     
     V.u = () =>
-      `<div class=c><b>👤 账号</b><p class=m>用户名：${esc(me.username)}</p></div><div class=c><b>🔑 恢复码</b><p class=m>忘记密码时用它重置。重新生成后旧恢复码作废，请保存好。</p><button onclick=mrc()>生成 / 重新生成恢复码</button></div><div class=c><b style="color:var(--up)">⚠️ 删除账号</b><p class=m>永久删除账号及全部资产、持仓、合约和记录，无法恢复。需要输入密码确认。</p><input id=dp type=password placeholder="输入密码确认"><button class="bu wide" onclick=dacc()>永久删除账号</button></div>`;
+      `<div class=c><b>👤 账号</b><p class=m>用户名：${nm(me.username, me.name_color)}</p></div><div class=c><b>✏️ 改名</b><p class=m>${me.rename_free_used ? '免费改名已用完。每次改名消耗 1 张改名卡（商城购买），你有 <b>' + (+me.rename_cards || 0) + '</b> 张。' : '你有 <b>1 次免费改名</b>机会，之后每次需要 1 张改名卡（商城购买）。'}改名后请用新名字登录，资产和数据都不变。</p><input id=rnn placeholder="新用户名（2-12位中英文数字）"><button class=bu onclick=doRename() ${me.rename_free_used && !(+me.rename_cards > 0) ? 'disabled' : ''}>确认改名</button></div><div class=c><b>🔑 恢复码</b><p class=m>忘记密码时用它重置。重新生成后旧恢复码作废，请保存好。</p><button onclick=mrc()>生成 / 重新生成恢复码</button></div><div class=c><b style="color:var(--up)">⚠️ 删除账号</b><p class=m>永久删除账号及全部资产、持仓、合约和记录，无法恢复。需要输入密码确认。</p><input id=dp type=password placeholder="输入密码确认"><button class="bu wide" onclick=dacc()>永久删除账号</button></div>`;
     
     /* ----- 合约部分平仓 ----- */
     let CCP = null;
@@ -2363,10 +2410,10 @@
     <tr><td>净利润<td class="${P.ni >= 0 ? 'u' : 'd'}">${money(P.ni)}<td class="${P.ni_prev >= 0 ? 'u' : 'd'}">${money(P.ni_prev)}<td>${grc(gr(+P.ni, +P.ni_prev))}</tr>
     <tr><td>净利率<td>${f((P.ni / P.rev) * 100, 1)}%<td>${f((P.ni_prev / P.rev_prev) * 100, 1)}%<td></tr></table><p class=m>资料为公开信息的近似值，可能不是最新；游戏里的股价、股本和持股都是虚拟的。</p></div>`
         : '<div class=c><b>ℹ️ 公司简介</b><p class=m>加载中…</p></div>';
-      const holders = `<div class=c><b>🏢 游戏内股权</b> ${own ? '👑 控股：' + esc(own) : '<span class=m>暂无控股股东</span>'}<br><span class=m>总股本 ${f(ts)} 股 · 市值 $${f(S.price * ts)}</span>
+      const holders = `<div class=c><b>🏢 游戏内股权</b> ${own ? '👑 控股：' + nm(own, C.owner_color) : '<span class=m>暂无控股股东</span>'}<br><span class=m>总股本 ${f(ts)} 股 · 市值 $${f(S.price * ts)}</span>
     <table><tr><td>董事会（锁定）<td>30.00%</tr><tr><td>玩家持有<td>${pct(held)}（${f(held)} 股）</tr><tr><td>散户 / 未售出<td>${f(Math.max(0, 70 - (ts ? (held / ts) * 100 : 0)), 2)}%（可购买 ${f(free)} 股）</tr><tr><td>我的持股<td>${pct(my)}（${f(my)} 股）</tr></table>
     ${isO ? '<p class=u><b>你是控股大股东 👑</b></p>' : `<p class=m>距离控股还需 ${f(need)} 股 ≈ $${f(need * S.price)}（${pct(need)}）。每家公司：董事会持股30%（锁定），持股超过51%成为控股大股东，可改名、发公告、回购/增发、出售公司。</p>`}</div>
-    <div class=c><b>前五大股东</b><table>${HLD.map((h, i) => `<tr><td>${i + 1}<td>${esc(h.n)}<td>${pct(h.q)}<td class=m>${f(h.q)}股</tr>`).join('') || '<tr><td>暂无玩家持股</tr>'}</table></div>`;
+    <div class=c><b>前五大股东</b><table>${HLD.map((h, i) => `<tr><td>${i + 1}<td>${nm(h.n, h.c)}<td>${pct(h.q)}<td class=m>${f(h.q)}股</tr>`).join('') || '<tr><td>暂无玩家持股</tr>'}</table></div>`;
       const nws = `<div class=c><b>📰 ${esc(S.name)} 相关新闻</b>${
         news
           .map((x) => {
@@ -4862,6 +4909,70 @@
       ' 股）': ' shares)',
       '你刚大额买卖过这支股票，还需等 ': 'You just made a large trade in this stock. Wait ',
       ' 分钟才能开仓/平仓它的合约（防止操控价格）': ' more minutes before opening/closing its contracts (anti-manipulation)',
+      彩虹: 'Rainbow',
+      名字颜色: 'Name color',
+      '✏️ 改名卡': '✏️ Rename card',
+      '✏️ 改名': '✏️ Rename',
+      改名卡: 'rename card',
+      改名: 'Rename',
+      天蓝: 'Sky blue',
+      橙色: 'Orange',
+      粉色: 'Pink',
+      紫色: 'Purple',
+      红色: 'Red',
+      翠绿: 'Green',
+      金黄: 'Gold',
+      已拥有: 'Owned',
+      已购买: 'Purchased',
+      恢复默认颜色: 'Reset to default color',
+      '」吗？': '"?',
+      '确定改名为「': 'Rename to "',
+      '会消耗 1 张改名卡。': 'This uses 1 rename card. ',
+      '这是你的免费改名机会。': 'This is your free rename. ',
+      '免费改名已用完。每次改名消耗 1 张改名卡（商城购买），你有 ':
+        'Free rename used up. Each rename uses 1 rename card (buy in the shop). You have ',
+      '你有 ': 'You have ',
+      '1 次免费改名': '1 free rename',
+      '机会，之后每次需要 1 张改名卡（商城购买）。': ' chance, then each rename needs 1 rename card (shop). ',
+      '改名后请用新名字登录，资产和数据都不变。': 'After renaming, log in with the new name. Your assets and data stay the same.',
+      '改名后请用新名字登录。': 'After renaming, log in with the new name.',
+      '张 · 每人免费改名 1 次，之后每次用 1 张': ' · everyone gets 1 free rename, then 1 card per rename',
+      '排行榜、好友等处显示你的名字颜色。红色不出售：注册或改名时输入颜色代码才能获得。':
+        'Your name color shows on leaderboards, friends, etc. Red is not sold: enter the color code when registering or renaming.',
+      '名字颜色代码（可选）': 'Name color code (optional)',
+      '名字颜色代码（可选，例如 FF0000）': 'Name color code (optional, e.g. FF0000)',
+      '新用户名（2-12位中英文数字）': 'New username (2-12 letters/digits/Chinese)',
+      '用户名2-12位，只能是中英文、数字、下划线': 'Username 2-12 characters: letters, digits, underscore, Chinese',
+      '免费改名已用完，需要 1 张改名卡（商城购买）': 'Free rename used up. You need 1 rename card (buy in the shop).',
+      '改名成功！以后请用新名字「': 'Renamed! From now on log in with "',
+      '」登录': '"',
+      改名成功: 'Renamed',
+      新名字和现在的一样: 'The new name is the same as the current one',
+      这个名字已经有人用了: 'That name is already taken',
+      '用户名 2-12 位，只能是中英文、数字、下划线': 'Username 2-12 characters: letters, digits, underscore, Chinese',
+      '用户名不能以 Bot 开头（留给机器人）': 'Username cannot start with Bot (reserved for bots)',
+      机器人不能改名: 'Bots cannot be renamed',
+      颜色代码无效: 'Invalid color code',
+      '一次买 1-10 张': 'Buy 1-10 at a time',
+      '钻石不足（需要 💎': 'Not enough diamonds (need 💎',
+      '已购买 ': 'Bought ',
+      ' 张改名卡': ' rename card(s)',
+      '这个颜色不能购买（红色需要在注册或改名时输入颜色代码）':
+        'This color cannot be bought (red needs a color code when registering or renaming)',
+      你已经拥有这个颜色: 'You already own this color',
+      已购买并使用: 'Purchased and equipped',
+      已恢复默认颜色: 'Reset to default color',
+      你还没有这个颜色: "You don't own this color yet",
+      已使用: 'Equipped',
+      '买 1 张 💎200': 'Buy 1 · 💎200',
+      '买 5 张 💎1000': 'Buy 5 · 💎1000',
+      使用中: 'In use',
+      '排行榜、股东排名、好友等处显示你的名字颜色。粉色和蒂芙尼蓝带发光特效，彩虹带渐变流动特效。':
+        'Your name color shows on leaderboards, shareholder rankings, friends, etc. Pink and Tiffany blue have a glow effect; Rainbow has a flowing gradient effect.',
+      绿色: 'Green',
+      蒂芙尼蓝: 'Tiffany blue',
+      黄色: 'Yellow',
+      没有这个颜色: 'No such color',
     };
     
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
