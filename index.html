@@ -1267,7 +1267,7 @@
     V.s = () => {
       if (Date.now() - BIt > 3000) bcInv();
       return (
-        `<div class=c><b>📣 全屏通告卷</b> <span class=m>每张 💎100 · 全服屏幕飘过你的话，6 种特效</span>${BCO.map(bcRow).join('')}<button class=bu style="width:100%" onclick=bcBox()>📣 使用通告卷</button></div>` +
+        `<div class=c><b>📣 全屏通告卷</b> <span class=m>青铜 50 · 白银 100 · 黄金 150 · 蒂芙尼/粉红 300 · 彩虹 666（💎）· 全服屏幕飘过你的话</span>${BCO.map(bcRow).join('')}<button class=bu style="width:100%" onclick=bcBox()>📣 使用通告卷</button></div>` +
         `<div class=c><b>✏️ 改名卡</b> <span class=m>你有 ${+me.rename_cards || 0} 张 · 每人免费改名 1 次，之后每次用 1 张</span><div class=r><button onclick="nrc(1)">买 1 张 💎200</button><button class=off onclick="nrc(5)">买 5 张 💎1000</button></div></div>
     <div class=c><b>🎨 名字颜色</b> <span class=m>排行榜、股东排名、好友等处显示你的名字颜色。粉色和蒂芙尼蓝带发光特效，彩虹带渐变流动特效。</span><div class=g style="margin-top:8px">${Object.entries(
           NC,
@@ -1353,6 +1353,7 @@
     /* ----- 📣 全屏通告卷 ----- */
     const BCK = {
       bronze: {
+        pr: 50,
         n: '青铜',
         ic: '🥉',
         g: ['#7a4420', '#d08a4e', '#f2c08a', '#d08a4e', '#7a4420'],
@@ -1362,6 +1363,7 @@
         ray: 0,
       },
       silver: {
+        pr: 100,
         n: '白银',
         ic: '🥈',
         g: ['#6b7686', '#c9d2de', '#ffffff', '#c9d2de', '#6b7686'],
@@ -1371,6 +1373,7 @@
         ray: 0,
       },
       gold: {
+        pr: 150,
         n: '黄金',
         ic: '🥇',
         g: ['#8a5a00', '#f5b800', '#fff3a0', '#f5b800', '#8a5a00'],
@@ -1380,6 +1383,7 @@
         ray: '#ffd54a',
       },
       tiffany: {
+        pr: 300,
         n: '蒂芙尼',
         ic: '💎',
         g: ['#0abab5', '#81d8d0', '#ffb3d9', '#ff7ab8', '#81d8d0', '#0abab5'],
@@ -1389,6 +1393,7 @@
         ray: '#81d8d0',
       },
       pink: {
+        pr: 300,
         n: '粉红',
         ic: '💖',
         g: ['#ff2d87', '#ff8fc0', '#ffd1e6', '#ff8fc0', '#ff2d87'],
@@ -1398,6 +1403,7 @@
         ray: 0,
       },
       rainbow: {
+        pr: 666,
         n: '彩虹',
         ic: '🌈',
         g: ['#ff3b3b', '#ff9f1c', '#ffe600', '#35d84a', '#2ec5ff', '#7a5cff', '#e44cff', '#ff3b3b'],
@@ -1473,7 +1479,7 @@
       });
     const bcRow = (k) => {
       const c = BCK[k];
-      return `<div class=r style="align-items:center;margin:6px 0"><div style="flex:none;width:46px;height:22px;border-radius:6px;background:${bcGrad(k)};box-shadow:0 0 8px ${c.gl}"></div><div style="flex:1;margin-left:8px"><b>${c.ic} ${c.n}通告卷</b> <span class=m>×${BI[k] || 0}</span></div><button class=sm style="padding:6px 10px" onclick="bcBuy('${k}',1)">💎100</button><button class="sm off" style="padding:6px 10px" onclick="bcBuy('${k}',5)">×5</button></div>`;
+      return `<div class=r style="align-items:center;margin:6px 0"><div style="flex:none;width:46px;height:22px;border-radius:6px;background:${bcGrad(k)};box-shadow:0 0 8px ${c.gl}"></div><div style="flex:1;margin-left:8px"><b>${c.ic} ${c.n}通告卷</b> <span class=m>×${BI[k] || 0}</span></div><button class=sm style="padding:6px 10px" onclick="bcBuy('${k}',1)">💎${c.pr}</button><button class="sm off" style="padding:6px 10px" onclick="bcBuy('${k}',5)">×5</button></div>`;
     };
     function bcBox(keep) {
       bcInv();
@@ -1482,7 +1488,7 @@
       const own = BCO.filter((k) => (BI[k] || 0) > 0);
       if (!(BI[BCsel] > 0) && own.length) BCsel = own[0];
       modal(`<div class=sheet style="max-width:420px"><h3>📣 通告卷</h3><p class=m>使用 1 张通告卷，全服玩家屏幕上都会飘过你的通告（约 12 秒）。点选一种卷，输入内容，发布。</p>
-    ${BCO.map((k) => `<div class=r style="align-items:center;margin:4px 0;padding:6px;border-radius:10px;${k == BCsel ? 'background:rgba(56,189,248,.18);outline:2px solid #38bdf8' : ''}" onclick="BCsel='${k}';bcBox()"><div style="flex:none;width:44px;height:22px;border-radius:6px;background:${bcGrad(k)};box-shadow:0 0 8px ${BCK[k].gl}"></div><div style="flex:1;margin-left:8px"><b>${BCK[k].ic} ${BCK[k].n}通告卷</b> <span class=m>×${BI[k] || 0}</span></div><button class=sm style="padding:6px 10px" onclick="event.stopPropagation();bcBuy2('${k}')">买 💎100</button></div>`).join('')}
+    ${BCO.map((k) => `<div class=r style="align-items:center;margin:4px 0;padding:6px;border-radius:10px;${k == BCsel ? 'background:rgba(56,189,248,.18);outline:2px solid #38bdf8' : ''}" onclick="BCsel='${k}';bcBox()"><div style="flex:none;width:44px;height:22px;border-radius:6px;background:${bcGrad(k)};box-shadow:0 0 8px ${BCK[k].gl}"></div><div style="flex:1;margin-left:8px"><b>${BCK[k].ic} ${BCK[k].n}通告卷</b> <span class=m>×${BI[k] || 0}</span></div><button class=sm style="padding:6px 10px" onclick="event.stopPropagation();bcBuy2('${k}')">买 💎${BCK[k].pr}</button></div>`).join('')}
     <input id=bci maxlength=40 placeholder="通告内容（最多 40 字）" value="${esc(txt)}" style="width:100%;margin:8px 0">
     <div class=r><button class=bu style="flex:2" onclick=bcGo()>📤 发布</button><button class=off style="flex:1" onclick=bcPrev()>👁 预览</button></div><button class=off style="width:100%;margin-top:6px" onclick=modalX()>关闭</button></div>`);
     }
@@ -5490,11 +5496,12 @@
       '发言太快了，稍等一下': 'Too fast, wait a moment',
       '一分钟最多发 15 条': 'Max 15 messages per minute',
       '📣 全屏通告卷': '📣 Fullscreen Broadcast Scrolls',
-      '每张 💎100 · 全服屏幕飘过你的话，6 种特效': "💎100 each · your message flies across everyone's screen · 6 effects",
+      '青铜 50 · 白银 100 · 黄金 150 · 蒂芙尼/粉红 300 · 彩虹 666（💎）· 全服屏幕飘过你的话':
+        'Bronze 50 · Silver 100 · Gold 150 · Tiffany/Pink 300 · Rainbow 666 (💎) · your message flies across every screen',
       '📣 使用通告卷': '📣 Use a scroll',
       '📣 通告卷': '📣 Scrolls',
       '使用 / 购买': 'Use / Buy',
-      '买 💎100': 'Buy 💎100',
+      '买 💎': 'Buy 💎',
       '使用 1 张通告卷，全服玩家屏幕上都会飘过你的通告（约 12 秒）。点选一种卷，输入内容，发布。':
         "Uses 1 scroll; your message flies across every player's screen (~12 s). Pick a scroll, type, publish.",
       '📣 发全屏通告': '📣 Send a fullscreen broadcast',
