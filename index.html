@@ -537,7 +537,7 @@
       }
       if (WCseen == null && !WC.busy && Date.now() - WC.t > 2000) chLoad();
       const lab = (AHR.find((r) => r[0] == ahd) || AHR[0])[2];
-      const shell = `<div class=c style="margin:0"><div onclick="go('v')" style="float:left;margin:0 10px 0 0">${vipb(vlv(), 44)}</div><b>${nm(me.username, me.name_color)}</b> <button onclick=out() class=sm style="float:right;padding:4px 10px">退出</button><button onclick="setLang()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🌐 ${LANG == 'en' ? '中文' : 'EN'}</button><button onclick="codeBox()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🎁 礼包码${dotPack()}</button>
+      const shell = `<div class=c style="margin:0"><div onclick="go('v')" style="float:left;margin:0 10px 0 0">${vipb(vlv(), 64)}</div><b>${nm(me.username, me.name_color)}</b> <button onclick=out() class=sm style="float:right;padding:4px 10px">退出</button><button onclick="setLang()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🌐 ${LANG == 'en' ? '中文' : 'EN'}</button><button onclick="codeBox()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🎁 礼包码${dotPack()}</button>
     <div style="clear:both"></div><div class=m style="margin-top:4px">总资产</div><div id=hv class=hv></div><div id=hdl></div>
     <svg id=hsv viewBox="0 0 300 64" preserveAspectRatio="none" style="width:100%;height:64px;display:block;margin:4px 0;touch-action:pan-y" onpointerdown="ahMove(event)" onpointermove="ahMove(event)" onpointerup="ahEnd()" onpointerleave="ahEnd()" onpointercancel="ahEnd()"></svg>
     <div class=r style="margin:0">${AHR.map((r) => `<button class="${r[0] == ahd ? 'on' : 'off'}" style="padding:5px 0;margin:0;font-size:13px" onclick="ahSet(${r[0]})">${r[1]}</button>`).join('')}</div>
@@ -1027,15 +1027,35 @@
     
     /* ---------- 8. 交易面板 ---------- */
     /** 全仓买入：算上价格冲击滑点（成交价 = 现价 × (1 + 冲击/2)，冲击 = 股数/总股本 × 25%），保证买得起 */
+    /** 真人买卖的价格冲击（和服务器 trade() 一致）：f=占总股本比例；买入再加「控股溢价」：买后持股超过 10% 的部分越多，每股越贵 */
+    const impF = (q, P, T) => {
+      const f = q / T;
+      let i = 0.25 * f + 1.2 * f * f;
+      if (P * q > 1e11) i += Math.min(0.2, 0.05 * ((P * q) / 1e11 - 1));
+      return Math.min(0.9, i);
+    };
+    const ecost = (q) => {
+      const P = px(sel) || 1,
+        T = (stk(sel) || {}).total_shares || 0;
+      if (!T) return q * P;
+      const held = (HD[sel] || { qty: 0 }).qty,
+        F = (held + q) / T;
+      return q * P * (1 + impF(q, P, T) / 2) * (1 + 1.5 * Math.max(0, F - 0.1));
+    };
     const mxq = () => {
       if (!tmode) return (HD[sel] || { qty: 0 }).qty;
       const P = px(sel) || 1,
         T = (stk(sel) || {}).total_shares || 0,
         cash = +me.cash || 0;
       if (!T) return Math.floor(cash / P);
-      const a = (0.125 * P) / T,
-        q = Math.floor((-P + Math.sqrt(P * P + 4 * a * cash)) / (2 * a));
-      return Math.max(0, Math.min(q, Math.floor(T * 0.7)));
+      let lo = 0,
+        hi = Math.min(Math.floor(T * 0.7), Math.floor(cash / P));
+      while (lo < hi) {
+        const m = Math.ceil((lo + hi) / 2);
+        if (ecost(m) <= cash) lo = m;
+        else hi = m - 1;
+      }
+      return lo;
     };
     function openT() {
       tmode = 1;
@@ -1081,9 +1101,10 @@
       if (document.activeElement.id != 'tqi') $('tqi').value = tq || '';
       $('tp').textContent = '$' + f(p, 2);
       $('tsl').value = mxq() ? (tq / mxq()) * 100 : 0;
-      let info = `${tmode ? '可买' : '可卖'} ${f(mxq())} 股 · 金额 $${f(tq * p, 2)}`;
-      if (tq > 0 && S.total_shares)
-        info += ` · 预计推动股价 ${tmode ? '+' : '−'}${f(Math.min(0.08, (2 * tq) / (S.total_shares * 0.7)) * 100, 2)}%`;
+      let info = `${tmode ? '可买' : '可卖'} ${f(mxq())} 股 · 金额 $${f(tmode ? ecost(tq) : tq * p, 2)}`;
+      if (tq > 0 && S.total_shares) info += ` · 预计推动股价 ${tmode ? '+' : '−'}${f(impF(tq, p, S.total_shares) * 100, 2)}%`;
+      if (tmode && tq > 0 && S.total_shares && ((HD[sel] || { qty: 0 }).qty + tq) / S.total_shares > 0.1)
+        info += ` · 含控股溢价 +${f(1.5 * (((HD[sel] || { qty: 0 }).qty + tq) / S.total_shares - 0.1) * 100, 1)}%`;
       const ctl = !tmode && isCtl(sel);
       if (ctl) info = '👑 你是控股股东，不能在这里直接卖出。请到「公司」页出售公司（或强制出售）。';
       $('tinfo').textContent = info;
@@ -1662,6 +1683,20 @@
       popX();
       pick(s);
     }
+    const mvList = () =>
+      ST.filter((x) => +x.price > 0)
+        .map((x) => ({ s: x.symbol, p: +x.price / ref(x) - 1 }))
+        .sort((a, b) => b.p - a.p);
+    const mvChip = (x) =>
+      `<span onclick="pick('${x.s}')" style="display:inline-block;cursor:pointer;border:1px solid #8884;border-radius:20px;padding:6px 12px;margin:4px 4px 0 0;white-space:nowrap">${x.s} <b class="${x.p >= 0 ? 'u' : 'd'}">${x.p >= 0 ? '▲' : '▼'}${f(Math.abs(x.p) * 100, 2)}%</b></span>`;
+    const mvHtml = () => {
+      const L = mvList(),
+        up = L.filter((x) => x.p > 0).slice(0, 9),
+        dn = L.filter((x) => x.p < 0)
+          .slice(-9)
+          .reverse();
+      return `<div class=c><b>📈 今日涨幅榜 Top 9</b><div>${up.map(mvChip).join('') || '<span class=m>—</span>'}</div><div style="margin-top:12px"><b>📉 今日跌幅榜 Top 9</b></div><div>${dn.map(mvChip).join('') || '<span class=m>—</span>'}</div><p class=m style="margin-top:8px">按今日开盘价计算，点击进入该股票</p></div>`;
+    };
     V.n = () => {
       const l = vlv(),
         act = NW.filter((x) => x.kind == 'trend' && rem(x) > 0)
@@ -1679,6 +1714,7 @@
                 .join('') || '<tr><td>当前暂无可见趋势</tr>'
             }</table><p class=m>⚠️ 情报只是趋势预估。和真实市场一样，趋势途中随时可能出现 10 分钟到 2 小时的<b>反弹</b>，跟风也会亏钱。</p></div>`;
       return (
+        mvHtml() +
         tips +
         `<div class=c><b>📰 财经新闻</b><p class=m>突发新闻让股价瞬间暴涨暴跌；趋势新闻会在之后持续推动股价（途中可能反弹）。等级低只能看到持续时间短的新闻。</p></div>` +
         (NW.map((x) => {
@@ -2786,7 +2822,7 @@
     <b>✏️ 改名</b> <span class=m>$200,000 · 24小时一次</span><input id=cnm maxlength=8 placeholder="新公司名（2-8字）"><button style="width:100%" onclick=cRename()>改名</button>
     <b>💹 回购股份（推高股价）</b> <span class=m>用自己的钱买入流通股，最多推高5% · 1小时一次</span><input id=cba type=number placeholder="回购金额（至少 $10,000）"><button class=bu style="width:100%" onclick=cBuy()>回购</button>
     <b>📉 增发新股（套现，股价下跌）</b> <span class=m>按95%市价发行，每增发1%股价约 −0.8%；持股比例被稀释，可能失去控股</span><select id=cis><option value=1>1%</option><option value=2>2%</option><option value=3>3%</option><option value=4>4%</option><option value=5>5%</option></select><button class=bd style="width:100%" onclick=cIss()>增发</button>
-    <b>🤝 出售公司</b> <span class=m>以市价 +3% 卖出你的全部股份。需持股满72小时。</span>${sellPanel()}</div>`;
+    <b>🤝 出售公司</b> <span class=m>以市价 +3% 卖出你的全部股份。需持股满24小时。</span>${sellPanel()}</div>`;
     const SECT = {
       ai: ['AI / 芯片', 'AI & Chips'],
       tech: ['科技', 'Technology'],
@@ -2884,17 +2920,17 @@
       if (confirm('确定出售公司？将以市价 +3% 卖出你持有的全部股份。')) rp('sell_company', { p_symbol: csym }, '公司已出售');
     };
     cForce = () => {
-      if (confirm('强制出售：以低于市价 1% 的价格立刻卖出全部股份（不用等72小时）。确定吗？'))
+      if (confirm('强制出售：以低于市价 1% 的价格立刻卖出全部股份（不用等24小时）。确定吗？'))
         rp('force_sell_company', { p_symbol: csym }, '已强制出售');
     };
     const own72 = (sym) => {
       const C = CI[sym] || {};
       if (!C.my_since) return 0;
-      return Math.max(0, 72 * 3600 - (Date.now() - new Date(C.my_since).getTime()) / 1000);
+      return Math.max(0, 24 * 3600 - (Date.now() - new Date(C.my_since).getTime()) / 1000);
     };
     const sellPanel = () => {
       const left = own72(csym);
-      return `${left > 0 ? `<p class=m>⏳ 冷却中，还需 <b data-cd3="1">${hms(left)}</b> 才能按市价+3%出售</p>` : '<p class=u>✅ 已满72小时，可以出售</p>'}<button class="bd" style="width:100%" ${left > 0 ? 'disabled' : ''} onclick=cSell()>出售公司（市价 +3%）</button><button class="off" style="width:100%" onclick=cForce()>⚡ 强制出售（市价 −1%，不用等）</button>`;
+      return `${left > 0 ? `<p class=m>⏳ 冷却中，还需 <b data-cd3="1">${hms(left)}</b> 才能按市价+3%出售</p>` : '<p class=u>✅ 已满24小时，可以出售</p>'}<button class="bd" style="width:100%" ${left > 0 ? 'disabled' : ''} onclick=cSell()>出售公司（市价 +3%）</button><button class="off" style="width:100%" onclick=cForce()>⚡ 强制出售（市价 −1%，不用等）</button>`;
     };
     const hms = (s) => {
       s = Math.max(0, Math.ceil(s));
@@ -4200,7 +4236,7 @@
       '你是这家公司的控股股东，不能在持仓里直接卖出': 'You control this company and cannot sell directly from holdings',
       冷却中: 'Cooling down',
       '才能按市价+3%出售': 'before you can sell at market +3%',
-      已满72小时: '72 hours reached',
+      已满24小时: '24 hours reached',
       可以出售: 'can sell now',
       出售公司: 'Sell company',
       强制出售: 'Force sell',
@@ -4208,12 +4244,12 @@
       已强制出售: 'Force sold',
       公司已出售: 'Company sold',
       '以市价 +3% 卖出你的全部股份': 'Sell all your shares at market +3%',
-      需持股满72小时: 'requires holding for 72 hours',
-      '强制出售：以低于市价 1% 的价格立刻卖出全部股份（不用等72小时）。确定吗？':
-        'Force sell: sell all shares immediately at 1% below market (no 72h wait). Sure?',
+      需持股满24小时: 'requires holding for 72 hours',
+      '强制出售：以低于市价 1% 的价格立刻卖出全部股份（不用等24小时）。确定吗？':
+        'Force sell: sell all shares immediately at 1% below market (no 24h wait). Sure?',
       '确定出售公司？将以市价 +3% 卖出你持有的全部股份。': 'Sell the company? All your shares will be sold at market +3%.',
       '只有持股51%以上的大股东才能出售公司': 'Only a holder of 51% or more can sell the company',
-      持股满72小时: 'held for 72 hours',
+      持股满24小时: 'held for 24 hours',
       到账: 'credited',
       每10分钟: 'every 10 minutes',
       每次掉落率: 'Drop rate per roll',
@@ -5532,6 +5568,10 @@
       '一次买 1-50 张': 'Buy 1-50 at a time',
       张通告卷: ' scroll(s)',
       聊天礼包: 'Chat Pack',
+      '📈 今日涨幅榜 Top 9': '📈 Top 9 Gainers Today',
+      '📉 今日跌幅榜 Top 9': '📉 Top 9 Losers Today',
+      '按今日开盘价计算，点击进入该股票': "Based on today's open · tap to open the stock",
+      ' · 含控股溢价 +': ' · incl. control premium +',
     };
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
     const ENRE = new RegExp(ENK.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
