@@ -1007,7 +1007,17 @@
     }
     
     /* ---------- 8. 交易面板 ---------- */
-    const mxq = () => (tmode ? Math.floor(me.cash / (px(sel) || 1)) : (HD[sel] || { qty: 0 }).qty);
+    /** 全仓买入：算上价格冲击滑点（成交价 = 现价 × (1 + 冲击/2)，冲击 = 股数/总股本 × 25%），保证买得起 */
+    const mxq = () => {
+      if (!tmode) return (HD[sel] || { qty: 0 }).qty;
+      const P = px(sel) || 1,
+        T = (stk(sel) || {}).total_shares || 0,
+        cash = +me.cash || 0;
+      if (!T) return Math.floor(cash / P);
+      const a = (0.125 * P) / T,
+        q = Math.floor((-P + Math.sqrt(P * P + 4 * a * cash)) / (2 * a));
+      return Math.max(0, Math.min(q, Math.floor(T * 0.7)));
+    };
     function openT() {
       tmode = 1;
       tq = 0;
@@ -1229,7 +1239,7 @@
         d = rw(wr),
         cl = mw && mw.claimed;
       const row = (x) =>
-        `<tr class="${x.username == me.username ? 'on' : ''}" onclick="home('${esc(x.username)}')"><td>${x.rnk < 4 ? ['🥇', '🥈', '🥉'][x.rnk - 1] : x.rnk}<td>${x.is_bot ? '🤖 ' : ''}${nm(x.username, x.name_color)} ${x.vip == null ? '' : `<span class=badge>${vn(+x.vip)}</span>`} ${dot(x.username)}<td>${w ? (x.pct >= 0 ? '+' : '') + f(x.pct * 100, 2) + '%<br><span class=m>$' + f(x.total) + '</span>' : '$' + f(x.total)}</tr>`;
+        `<tr class="${x.username == me.username ? 'on' : ''}" onclick="home('${esc(x.username)}')"><td>${x.rnk < 4 ? ['🥇', '🥈', '🥉'][x.rnk - 1] : x.rnk}<td>${nm(x.username, x.name_color)} ${x.vip == null ? '' : `<span class=badge>${vn(+x.vip)}</span>`} ${dot(x.username)}<td>${w ? (x.pct >= 0 ? '+' : '') + f(x.pct * 100, 2) + '%<br><span class=m>$' + f(x.total) + '</span>' : '$' + f(x.total)}</tr>`;
       return `<div class=c><div class=r><button class="${w ? '' : 'on'}" onclick="bd='g';go('b')">🌍 全球榜</button><button class="${w ? 'on' : ''}" onclick="bd='w';go('b')">📅 每周榜</button></div><table>${L.slice(0, 30).map(row).join('') || '<tr><td>暂无数据</tr>'}</table><p class=m>👆 点击玩家，查看 VIP 等级和他的家园 · 榜单每 30 秒更新一次 · 🤖 = 机器人玩家（和真人一起排名）</p></div>
     <div class=c><b>🎁 每周排名奖励</b><p class=m>周榜第1名💎1000 · 第2名💎600 · 第3名💎300 · 4-10名💎100 · 🔴可领取 🟢已领取</p>我的周榜排名：${wr ? '第 ' + wr + ' 名' : '暂无'}，可领 💎${d}<br><button onclick=claim() ${cl || !d ? 'disabled' : ''}>${cl ? '🟢 本周已领取' : d ? '🔴 领取奖励' : '未上榜'}</button><table>${RW.map((r) => `<tr><td>第${r.week}周<td>第${r.rnk}名<td>💎${r.diamonds}<td>${tm(r.created_at)}</tr>`).join('')}</table></div>`;
     };
@@ -1316,12 +1326,24 @@
     }
     
     /* ----- 合约 ----- */
+    let CO = null,
+      COt = 0;
+    async function coLoad() {
+      COt = Date.now();
+      const r = await sb.rpc('contract_ops_left');
+      if (r.data) {
+        const ch = !CO || CO.used != r.data.used || CO.limit != r.data.limit;
+        CO = r.data;
+        if (ch && tab == 'l') R(true);
+      }
+    }
     V.l = () => {
+      if (Date.now() - COt > 3000) coLoad();
       const op = CT.filter((c) => c.status == 'open'),
         cl = CT.filter((c) => c.status != 'open').slice(0, 10),
         eqf = (c) => Math.min(c.margin * 11, Math.max(0, c.margin * (1 + c.lev * (c.side == 'long' ? 1 : -1) * (px(c.symbol) / c.entry - 1))));
       return `<div class=c><b>⚡ 合约交易</b> <span class=m>标的 ${sel} · 现价 $${f(px(sel), 2)}（回行情页点股票可切换）</span><div class=r style="margin:6px 0">${[2, 5, 10, 20, 50, 100].map((l) => `<button class="${l == lv ? 'on' : 'off'}" style="padding:6px 2px;margin:0" onclick="lv=${l};R(true)">${l}x</button>`).join('')}</div><input id=cmg type=number placeholder="保证金（金币，至少100）" value="${cm || ''}" oninput="cm=Math.floor(+this.value)"><div class=r><button class=bu onclick="oc('long')">📈 做多 ${lv}x</button><button class=bd onclick="oc('short')">📉 做空 ${lv}x</button></div><p class=m>仓位 $${f(cm * lv)} · 反向波动约 ${f(100 / lv, 2)}% 即爆仓归零 · 做空 = 股价下跌赚钱</p></div>
-    <div class=c><p class=m>🛡️ 防操控规则：开仓价 / 平仓价按<b>最近 5 分钟均价</b>结算（下面显示的盈亏是按现价估算，仅供参考）；单张合约盈利最多为保证金的 10 倍；在某支股票上大额买卖后，30 分钟内不能开/平它的合约；有做多合约不能买入该股，有做空合约不能卖出该股。</p></div>
+    <div class=c><p class=m>🛡️ 规则：开仓价 / 平仓价按<b>最近 5 分钟均价</b>结算（下面显示的盈亏是按现价估算，仅供参考）；单张合约盈利最多为保证金的 10 倍；买卖股票和合约互不限制。<br>📊 今日合约次数（开仓+平仓）：<b>${CO ? CO.used : '-'} / ${CO ? CO.limit : '-'}</b>（VIP0 每天 50 次，每升 1 级翻倍，纽约时间 0 点刷新）</p></div>
     <div class="c sc"><b>持仓合约</b><table>${
         op
           .map((c) => {
@@ -3977,8 +3999,8 @@
       做空: 'Short',
       先卖最早买的: 'sells the earliest bought first',
       免费: 'Free',
-      '🤖 9 个机器人玩家，每天各在固定 3 小时（美东）自动买卖、买资产、合成碎片。8 个是新手，有赚有亏；1 个是高手。机器人不占玩家榜和每周奖励名额。点击可查看家园。':
-        '🤖 9 bot players, each trading automatically for a fixed 3 hours a day (US Eastern): trading, buying assets, synthesizing fragments. 8 are beginners (wins and losses); 1 is an expert. Bots do not take player-board or weekly-reward spots. Tap to visit their home.',
+      '🤖 9 个机器人玩家，每天各连续工作 12 小时（美东）自动买卖、买资产、合成碎片。8 个是新手，有赚有亏；1 个是高手。机器人不占玩家榜和每周奖励名额。点击可查看家园。':
+        '🤖 9 bot players, each trading automatically for 12 consecutive hours a day (US Eastern): trading, buying assets, synthesizing fragments. 8 are beginners (wins and losses); 1 is an expert. Bots do not take player-board or weekly-reward spots. Tap to visit their home.',
       机器人榜: 'Bot board',
       正在交易: 'Trading now',
       休息中: 'Resting',
@@ -5029,10 +5051,14 @@
       '（先添加好友）': '(add a friend first)',
       '只能转给好友 · 24 小时最多转出 $': 'Friends only · max $',
       '· 新账号注册满 48 小时后才能转账': 'sent out per 24 hours · new accounts can transfer after 48 hours',
-      '🛡️ 防操控规则：开仓价 / 平仓价按': '🛡️ Anti-manipulation: open/close prices use the ',
-      '最近 5 分钟均价': 'last 5-minute average price',
-      '结算（下面显示的盈亏是按现价估算，仅供参考）；单张合约盈利最多为保证金的 10 倍；在某支股票上大额买卖后，30 分钟内不能开/平它的合约；有做多合约不能买入该股，有做空合约不能卖出该股。':
-        ' (P/L shown below is estimated at the current price, for reference only); profit per contract is capped at 10× margin; after a large trade in a stock you cannot open/close its contracts for 30 minutes; with a long contract you cannot buy that stock, with a short contract you cannot sell it.',
+      '🛡️ 规则：开仓价 / 平仓价按': '🛡️ Rules: open/close prices use the ',
+      '结算（下面显示的盈亏是按现价估算，仅供参考）；单张合约盈利最多为保证金的 10 倍；买卖股票和合约互不限制。':
+        ' (P/L shown below is estimated at the current price, for reference only); profit per contract is capped at 10× margin; stock and contract trading do not restrict each other.',
+      '📊 今日合约次数（开仓+平仓）：': '📊 Contract ops today (open+close): ',
+      '（VIP0 每天 50 次，每升 1 级翻倍，纽约时间 0 点刷新）': ' (VIP0: 50/day, doubles each VIP level, resets at 0:00 New York time)',
+      '今天合约买卖次数已用完（你是 VIP': 'Daily contract limit reached (you are VIP',
+      '，每天最多 ': ', max ',
+      '，每升 1 级翻倍；纽约时间 0 点刷新）': ' per day, doubles each level; resets 0:00 NY time)',
       '只能转给好友 · 24 小时最多转出 ': 'Friends only · max ',
       '好友申请已发送，等对方同意': 'Friend request sent, waiting for approval',
       已成为好友: 'You are now friends',
@@ -5155,6 +5181,8 @@
       '✅ 同意': '✅ Accept',
       拒绝: 'Decline',
       稍后查看: 'Later',
+      '金币不足（这笔需要 $': 'Not enough coins (this order needs $',
+      '，含价格冲击）': ', including price impact)',
     };
     
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
