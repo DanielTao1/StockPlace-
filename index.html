@@ -1434,7 +1434,7 @@
       for (let i = 0; i < c.pn; i++)
         ps += `<span class=bcp style="left:${(Math.random() * 96).toFixed(1)}%;animation-delay:${(Math.random() * 6).toFixed(2)}s;animation-duration:${(3 + Math.random() * 3).toFixed(2)}s;font-size:${14 + Math.floor(Math.random() * 16)}px">${c.p[i % c.p.length]}</span>`;
       const el = $('bcv');
-      el.innerHTML = `<div class=bcb style="background:radial-gradient(ellipse at 50% 42%,${c.gl}55,rgba(0,0,0,.55) 75%)"></div>${rays}${ps}<div class=bcn style="box-shadow:0 0 28px 6px ${c.gl}99,0 0 80px 14px ${c.gl}44"><div class=bcg style="background:${bcGrad(k)};background-size:33.334% 100%"></div><div class=bcs></div><div class=bcc><div class=bct>${c.ic} ${c.n}通告</div><div class=bcu>${vipb(v, 24)}<span>${nm(x.u, x.c)}</span></div><div class=bcm>${esc(x.t)}</div></div></div>`;
+      el.innerHTML = `<div class=bcb style="background:radial-gradient(ellipse at 50% 42%,${c.gl}55,rgba(0,0,0,.55) 75%)"></div>${rays}${ps}<div class=bcn style="box-shadow:0 0 28px 6px ${c.gl}99,0 0 80px 14px ${c.gl}44"><div class=bcg style="background:${bcGrad(k)};background-size:33.334% 100%"></div><div class=bcs></div><div class=bcc><div class=bct>${c.ic} ${c.n}通告</div><div class=bcu>${vipb(v, 24)}<span>${nm(x.u, x.c)}</span></div><div class="bcm nt">${esc(x.t)}</div></div></div>`;
       el.style.display = 'block';
       sfx('bc');
     }
@@ -1452,7 +1452,7 @@
     }
     async function bcPoll() {
       if (!me || document.hidden) return;
-      const r = await sb.rpc('bc_list', { p_after: Math.max(0, BCLast) });
+      const r = await sb.rpc('bc_list', { p_after: BCLast });
       const d = r.data;
       if (!d || d.last == null) return;
       if (BCLast < 0) {
@@ -1475,15 +1475,27 @@
       const c = BCK[k];
       return `<div class=r style="align-items:center;margin:6px 0"><div style="flex:none;width:46px;height:22px;border-radius:6px;background:${bcGrad(k)};box-shadow:0 0 8px ${c.gl}"></div><div style="flex:1;margin-left:8px"><b>${c.ic} ${c.n}通告卷</b> <span class=m>×${BI[k] || 0}</span></div><button class=sm style="padding:6px 10px" onclick="bcBuy('${k}',1)">💎100</button><button class="sm off" style="padding:6px 10px" onclick="bcBuy('${k}',5)">×5</button></div>`;
     };
-    function bcBox() {
+    function bcBox(keep) {
       bcInv();
+      const old = $('bci'),
+        txt = keep == null ? (old ? old.value : '') : keep;
       const own = BCO.filter((k) => (BI[k] || 0) > 0);
-      if (own.length && !own.includes(BCsel)) BCsel = own[0];
-      modal(`<div class=sheet style="max-width:420px"><h3>📣 发全屏通告</h3><p class=m>消耗 1 张通告卷，全服玩家屏幕上都会飘过你的通告（约 12 秒）</p>
-    <div class=r style="flex-wrap:wrap">${BCO.map((k) => `<button class="${k == BCsel ? 'on' : 'off'}" style="flex:1 1 30%;padding:8px 2px;margin:2px;${k == BCsel ? '' : ''}" onclick="BCsel='${k}';bcBox()">${BCK[k].ic} ${LANG == 'en' ? k[0].toUpperCase() + k.slice(1) : BCK[k].n}<br><span class=m>×${BI[k] || 0}</span></button>`).join('')}</div>
-    <input id=bci maxlength=40 placeholder="通告内容（最多 40 字）" style="width:100%;margin:8px 0">
-    <div class=r><button class=bu style="flex:2" onclick=bcGo()>📤 发布</button><button class=off style="flex:1" onclick=bcPrev()>👁 预览</button><button class=off style="flex:1" onclick="modalX();go('s')">🛒 去购买</button></div><button class=off style="width:100%;margin-top:6px" onclick=modalX()>关闭</button></div>`);
+      if (!(BI[BCsel] > 0) && own.length) BCsel = own[0];
+      modal(`<div class=sheet style="max-width:420px"><h3>📣 通告卷</h3><p class=m>使用 1 张通告卷，全服玩家屏幕上都会飘过你的通告（约 12 秒）。点选一种卷，输入内容，发布。</p>
+    ${BCO.map((k) => `<div class=r style="align-items:center;margin:4px 0;padding:6px;border-radius:10px;${k == BCsel ? 'background:rgba(56,189,248,.18);outline:2px solid #38bdf8' : ''}" onclick="BCsel='${k}';bcBox()"><div style="flex:none;width:44px;height:22px;border-radius:6px;background:${bcGrad(k)};box-shadow:0 0 8px ${BCK[k].gl}"></div><div style="flex:1;margin-left:8px"><b>${BCK[k].ic} ${BCK[k].n}通告卷</b> <span class=m>×${BI[k] || 0}</span></div><button class=sm style="padding:6px 10px" onclick="event.stopPropagation();bcBuy2('${k}')">买 💎100</button></div>`).join('')}
+    <input id=bci maxlength=40 placeholder="通告内容（最多 40 字）" value="${esc(txt)}" style="width:100%;margin:8px 0">
+    <div class=r><button class=bu style="flex:2" onclick=bcGo()>📤 发布</button><button class=off style="flex:1" onclick=bcPrev()>👁 预览</button></div><button class=off style="width:100%;margin-top:6px" onclick=modalX()>关闭</button></div>`);
     }
+    const bcBuy2 = async (k) => {
+      const o = $('bci'),
+        v = o ? o.value : '';
+      const ok = await rp('bc_buy', { p_kind: k, p_n: 1 }, '已购买');
+      if (ok) {
+        await bcInv();
+        BCsel = k;
+      }
+      bcBox(v);
+    };
     function bcPrev() {
       const t = ($('bci').value || '这是预览效果').trim();
       modalX();
@@ -1500,7 +1512,6 @@
       }
       modalX();
       bcInv();
-      BCLast = Math.max(0, BCLast);
       setTimeout(bcPoll, 300);
     }
     /* ----- 世界聊天 ----- */
@@ -1519,7 +1530,7 @@
       WC.list
         .map(
           (x) =>
-            `<div class="chm${x.u == me.username ? ' me' : ''}"><span onclick="home('${esc(x.u)}')" class=chh>${vipb(Math.max(0, Math.min(10, +x.v || 0)), 26)}</span><div class=chb><div><span onclick="home('${esc(x.u)}')" class=chn>${nm(x.u, x.c)}</span> <span class=badge>${vn(Math.max(0, Math.min(10, +x.v || 0)))}</span> <span class=m>${new Date(x.at).toLocaleTimeString('zh', { hour12: false, hour: '2-digit', minute: '2-digit' })}</span></div><div class=cht>${esc(x.t)}</div></div></div>`,
+            `<div class="chm${x.u == me.username ? ' me' : ''}"><span onclick="home('${esc(x.u)}')" class=chh>${vipb(Math.max(0, Math.min(10, +x.v || 0)), 26)}</span><div class=chb><div><span onclick="home('${esc(x.u)}')" class=chn>${nm(x.u, x.c)}</span> <span class=badge>${vn(Math.max(0, Math.min(10, +x.v || 0)))}</span> <span class=m>${new Date(x.at).toLocaleTimeString('zh', { hour12: false, hour: '2-digit', minute: '2-digit' })}</span></div><div class="cht nt">${esc(x.t)}</div></div></div>`,
         )
         .join('') || '<p class=m style="text-align:center">还没有消息，来说第一句吧</p>';
     async function chLoad() {
@@ -1587,7 +1598,7 @@
             el.scrollTop = el.scrollHeight;
           }
         });
-      return `<div class=c><button class=bu style="float:right;padding:6px 10px" onclick=bcBox()>📣 发通告</button><b>💬 世界聊天</b> <span class=m>点头像或名字可查看对方家园 · 内容仅供娱乐，消息不一定是真的</span><div id=cl class=chl>${chHtml()}</div><div class=r style="margin-top:6px"><input id=chi maxlength=100 placeholder="说点什么…（最多 100 字）" onkeydown="if(event.key=='Enter')chSend()" style="flex:1"><button class=bu style="flex:0 0 auto;padding:8px 16px" onclick=chSend()>发送 ➤</button></div></div>`;
+      return `<div class=c><b>💬 世界聊天</b> <span class=m>点头像或名字可查看对方家园 · 内容仅供娱乐，消息不一定是真的</span><div style="margin:8px 0;padding:8px;border-radius:10px;background:rgba(127,127,127,.12)"><div class=r style="align-items:center"><div style="flex:1"><b>📣 通告卷</b> <span class=m>${BCO.map((k) => BCK[k].ic + '×' + (BI[k] || 0)).join(' ')}</span></div><button class=bu style="flex:none;padding:7px 12px" onclick=bcBox()>使用 / 购买</button></div></div><div id=cl class=chl>${chHtml()}</div><div class=r style="margin-top:6px"><input id=chi maxlength=100 placeholder="说点什么…（最多 100 字）" onkeydown="if(event.key=='Enter')chSend()" style="flex:1"><button class=bu style="flex:0 0 auto;padding:8px 16px" onclick=chSend()>发送 ➤</button></div></div>`;
     };
     
     /* ----- 合约 ----- */
@@ -2108,7 +2119,8 @@
       const p = pendInc();
       return p.gold >= 1 || p.dia >= 1 || fragPend() > 0 ? dR : dG;
     };
-    const dotBag = () => (FAMS.some((fm) => [1, 2, 3].every((n) => (FR[fm + n] || 0) > 0)) || gdot() ? dR : '');
+    const dotBag = () =>
+      PK.some((g) => g.status == 'redeemed') || FAMS.some((fm) => [1, 2, 3].every((n) => (FR[fm + n] || 0) > 0)) || gdot() ? dR : '';
     const dotVip = () => {
       if (!me) return '';
       const l = vlv(),
@@ -5480,7 +5492,11 @@
       '📣 全屏通告卷': '📣 Fullscreen Broadcast Scrolls',
       '每张 💎100 · 全服屏幕飘过你的话，6 种特效': "💎100 each · your message flies across everyone's screen · 6 effects",
       '📣 使用通告卷': '📣 Use a scroll',
-      '📣 发通告': '📣 Broadcast',
+      '📣 通告卷': '📣 Scrolls',
+      '使用 / 购买': 'Use / Buy',
+      '买 💎100': 'Buy 💎100',
+      '使用 1 张通告卷，全服玩家屏幕上都会飘过你的通告（约 12 秒）。点选一种卷，输入内容，发布。':
+        "Uses 1 scroll; your message flies across every player's screen (~12 s). Pick a scroll, type, publish.",
       '📣 发全屏通告': '📣 Send a fullscreen broadcast',
       '消耗 1 张通告卷，全服玩家屏幕上都会飘过你的通告（约 12 秒）': "Uses 1 scroll; your message flies across every player's screen (~12 s)",
       '通告内容（最多 40 字）': 'Broadcast text (max 40 chars)',
@@ -5562,6 +5578,7 @@
     function trNode(n) {
       const v = n.nodeValue;
       if (!v || n.__en === v || !CJKRE.test(v)) return;
+      if (n.parentElement && n.parentElement.closest('.nt')) return;
       const o = t2(v);
       n.__zh = v;
       n.__en = o;
@@ -5585,7 +5602,9 @@
       if (root.nodeType == 3) return trNode(root);
       if (root.nodeType != 1 || SKIPT[root.tagName]) return;
       trEl(root);
-      const w = document.createTreeWalker(root, 5, { acceptNode: (x) => (x.nodeType == 1 && SKIPT[x.tagName] ? 2 : 1) });
+      const w = document.createTreeWalker(root, 5, {
+        acceptNode: (x) => (x.nodeType == 1 && (SKIPT[x.tagName] || (x.classList && x.classList.contains('nt'))) ? 2 : 1),
+      });
       let x;
       while ((x = w.nextNode())) {
         if (x.nodeType == 3) trNode(x);
