@@ -154,6 +154,24 @@
 .bcp{position:absolute;bottom:-8%;opacity:0;animation-name:bcpf;animation-timing-function:linear;animation-iteration-count:infinite;will-change:transform,opacity}
 @keyframes bcpf{0%{transform:translate3d(0,0,0) rotate(0);opacity:0}15%{opacity:1}85%{opacity:.9}100%{transform:translate3d(18px,-105vh,0) rotate(40deg);opacity:0}}
 .cktap{position:absolute;left:0;right:0;bottom:2px;font-style:normal;font-size:9px;font-weight:700;color:#7c2d12;background:#fde68acc}
+
+    /* 名字特效：红=微光+流血 橙=微光 紫=微光+漂浮 粉/蒂芙尼/彩虹=发光+漂浮 */
+    .nrd,.nor,.npl,.npk,.ntf,.nrb { position: relative; display: inline-block; font-weight: 700; }
+    .nrd { color: #ff2b2b; text-shadow: 0 0 5px #ff000088, 0 0 11px #7f000066; animation: nrdg 2.6s ease-in-out infinite; }
+    @keyframes nrdg { 0%,100% { text-shadow: 0 0 4px #ff000066, 0 0 9px #7f000044; } 50% { text-shadow: 0 0 7px #ff3b3baa, 0 0 14px #b0000088; } }
+    .nrd::before, .nrd::after { content: '🩸'; position: absolute; top: 62%; font-size: .62em; opacity: 0; pointer-events: none; animation: nbld 2.3s ease-in infinite; will-change: transform, opacity; }
+    .nrd::before { left: 18%; } .nrd::after { right: 12%; animation-delay: 1.15s; }
+    @keyframes nbld { 0% { transform: translate3d(0,-3px,0) scale(.6); opacity: 0; } 18% { opacity: 1; } 100% { transform: translate3d(0,.95em,0) scale(1); opacity: 0; } }
+    .nor { color: #ff9800; text-shadow: 0 0 4px #ff980066, 0 0 8px #ff980033; }
+    .npl { color: #a855f7; text-shadow: 0 0 4px #a855f788, 0 0 9px #a855f744; }
+    .npl::before, .npl::after, .npk::before, .npk::after, .ntf::before, .ntf::after, .nrb::before, .nrb::after { position: absolute; bottom: 55%; font-size: .6em; opacity: 0; pointer-events: none; animation: nflo 2.8s ease-in-out infinite; will-change: transform, opacity; -webkit-text-fill-color: initial; }
+    .npl::before, .npk::before, .ntf::before, .nrb::before { left: 8%; } .npl::after, .npk::after, .ntf::after, .nrb::after { right: 6%; animation-delay: 1.4s; }
+    .npl::before { content: '✦'; color: #d8b4fe; } .npl::after { content: '✧'; color: #c084fc; }
+    .npk::before { content: '♥'; color: #ff8fc9; } .npk::after { content: '♥'; color: #ffc2e2; }
+    .ntf::before { content: '◆'; color: #5eead4; } .ntf::after { content: '❖'; color: #99f6e4; }
+    .nrb::before { content: '✨'; } .nrb::after { content: '✨'; }
+    @keyframes nflo { 0% { transform: translate3d(0,4px,0) scale(.6); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate3d(2px,-.9em,0) scale(1); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .nrd::before,.nrd::after,.npl::before,.npl::after,.npk::before,.npk::after,.ntf::before,.ntf::after,.nrb::before,.nrb::after { display: none; } }
 </style>
 </head>
 <body>
@@ -352,8 +370,8 @@
       tiffany: ['蒂芙尼蓝', '#0abab5'],
       rainbow: ['彩虹', ''],
     };
-    const NCP = { red: 300, orange: 300, yellow: 300, green: 300, purple: 300, pink: 999, tiffany: 999, rainbow: 1999 };
-    const NCF = { pink: 'npk', tiffany: 'ntf', rainbow: 'nrb' };
+    const NCP = { red: 666, orange: 300, yellow: 100, green: 100, purple: 999, pink: 1999, tiffany: 3690, rainbow: 9999 };
+    const NCF = { red: 'nrd', orange: 'nor', purple: 'npl', pink: 'npk', tiffany: 'ntf', rainbow: 'nrb' };
     const nameOk = (n) => {
       const l = [...n].length;
       return l >= 1 && l <= 12 && !/[<>"'&`$%{}()\[\];:\/|\\\s\u0000-\u001f]/.test(n);
@@ -542,7 +560,7 @@
     <div style="clear:both"></div><div class=m style="margin-top:4px">总资产</div><div id=hv class=hv></div><div id=hdl></div>
     <svg id=hsv viewBox="0 0 300 64" preserveAspectRatio="none" style="width:100%;height:64px;display:block;margin:4px 0;touch-action:pan-y" onpointerdown="ahMove(event)" onpointermove="ahMove(event)" onpointerup="ahEnd()" onpointerleave="ahEnd()" onpointercancel="ahEnd()"></svg>
     <div class=r style="margin:0">${AHR.map((r) => `<button class="${r[0] == ahd ? 'on' : 'off'}" style="padding:5px 0;margin:0;font-size:13px" onclick="ahSet(${r[0]})">${r[1]}</button>`).join('')}</div>
-    <div style="margin-top:6px"><button onclick="go('w')" class=sm style="float:right;padding:4px 10px">💬 聊天${dotChat()}</button>💵 $${f(me.cash)} · 💎 ${f(me.diamonds)} <button onclick="home(me.username)" class=sm style="padding:4px 10px;margin-left:6px">信息家园</button></div></div>`;
+    <div style="margin-top:6px"><button onclick="go('w')" class=sm style="float:right;padding:4px 10px">💬 聊天${dotChat()}</button>💵 可用资金 $${f(me.cash)} · 💎 ${f(me.diamonds)} <button onclick="home(me.username)" class=sm style="padding:4px 10px;margin-left:6px">信息家园</button></div></div>`;
       if (head.shell !== shell) {
         head.shell = shell;
         $('hd').innerHTML = shell;
@@ -938,6 +956,12 @@
       if (t == 'a') fragTick();
       R(true);
     }
+    async function pickGo(s) {
+      popX();
+      modalX();
+      await pick(s);
+      go('m');
+    }
     async function pick(s) {
       sel = s;
       CD = [];
@@ -1222,7 +1246,10 @@
       fDel = (n) => (fqForget(n), rp('friend_remove', { p_name: n }, '已删除')),
       send = () => rp('send_gift', { p_to: $('to').value.trim(), p_amount: Math.floor(+$('am').value) }, '已寄出，对方需在背包领取'),
       oc = (side) => rp('open_contract', { p_symbol: sel, p_side: side, p_lev: lv, p_margin: cm }, '开仓成功'),
-      cc = (id) => rp('close_contract', { p_id: id }, '已平仓'),
+      cc = (id) =>
+        rp('close_contract', { p_id: id }, '已平仓').then(() => {
+          SXt = 0;
+        }),
       ba = (id) => rp('buy_asset_v2', { p_item: id }, '购买成功').then((o) => o && fragTick()),
       clm = () => rp('claim_income_v2', {}, '收益已到账'),
       vup = () => rp('vip_upgrade', {}, '升级成功'),
@@ -1281,9 +1308,108 @@
       return `<div class=c><b>💰 股东分红</b> <span class=m>每天纽约时间 0 点结算 · 年化 ÷ 365 · 持满一整期才有</span>
     <p style="margin:6px 0">可领取 <b class=u>$${f(tot)}</b>　<span class=m>预计每天 +$${f(day, 2)}</span></p>
     <button class="${tot >= 1 ? 'bu' : 'off'} wide" ${tot >= 1 ? '' : 'disabled'} onclick=dvClaim()>${tot >= 1 ? '💰 领取分红 +$' + f(tot) : '暂时没有可领取的分红'}</button>
-    ${rows.length ? `<div class=sc><table><tr><th>股票<th>计息股数<th>年化股息率<th>每股每天<th>已累计</tr>${rows.map((x) => `<tr onclick="pick('${x.s}')"><td>${x.s}<td>${f(x.e)}<td>${f(x.y * 100, 2)}%<td>$${(+x.dps).toFixed(4)}<td class=u>$${f(x.acc, 2)}</tr>`).join('')}</table></div>` : '<p class=m>你持有的股票里还没有会分红的公司。</p>'}
+    ${rows.length ? `<div class=sc><table><tr><th>股票<th>计息股数<th>年化股息率<th>每股每天<th>已累计</tr>${rows.map((x) => `<tr onclick="pickGo('${x.s}')"><td>${x.s}<td>${f(x.e)}<td>${f(x.y * 100, 2)}%<td>$${(+x.dps).toFixed(4)}<td class=u>$${f(x.acc, 2)}</tr>`).join('')}</table></div>` : '<p class=m>你持有的股票里还没有会分红的公司。</p>'}
     <p class=m style="margin-top:6px">每股年分红 = 基准价 × 股息率（固定，不受股价涨跌影响）。中途卖出的部分和新买入的部分，要等持满下一期才开始计息。小型成长股不分红。</p></div>`;
     };
+    /* ----- 持仓详情（点持仓里的股票进入：看细节、卖出部分或全部） ----- */
+    let HOLDS = null,
+      HOLDC = [];
+    const spark = (a, up) => {
+      if (!a || a.length < 2) return '<div class=m style="text-align:center;padding:30px 0">暂无走势数据</div>';
+      const mn = Math.min(...a),
+        mx = Math.max(...a),
+        W = 300,
+        H = 90,
+        pt = a.map((v, i) => `${((i / (a.length - 1)) * W).toFixed(1)},${(H - 4 - ((v - mn) / (mx - mn || 1)) * (H - 8)).toFixed(1)}`);
+      const c = up ? 'var(--up)' : 'var(--dn)';
+      return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block"><polyline points="${pt.join(' ')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+    };
+    const holdEst = (q) => {
+      const h = HD[HOLDS];
+      if (!h || !(q > 0)) return 0;
+      const P = px(HOLDS),
+        T = (stk(HOLDS) || {}).total_shares || 0;
+      return q * P * (1 - (T ? impF(q, P, T) : 0) / 2);
+    };
+    function holdHtml() {
+      const sym = HOLDS,
+        S = stk(sym),
+        h = HD[sym];
+      if (!S || !h) return '';
+      const p = px(sym),
+        c = chg(S),
+        mv = h.qty * p,
+        cost = h.qty * h.avg_cost,
+        gain = mv - cost,
+        gp = cost ? (gain / cost) * 100 : 0,
+        day = h.qty * (p - ref(S));
+      const tot = me.cash + Object.values(HD).reduce((t, x) => t + x.qty * px(x.symbol), 0),
+        share = tot ? (mv / tot) * 100 : 0;
+      const dv = DV && (DV.rows || []).find((x) => x.s == sym);
+      const up = CD && HOLDC.length ? HOLDC[HOLDC.length - 1] >= HOLDC[0] : c.abs >= 0;
+      const row = (a, b) =>
+        `<div class=r style="justify-content:space-between;padding:7px 0;border-bottom:1px solid #8883"><span class=m>${a}</span><b>${b}</b></div>`;
+      return `<div class=sheet style="max-width:460px;max-height:92vh;overflow:auto;text-align:left">
+    <div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:20px">${sym}</b><div class=m>${esc(S.name || '')}</div></div><button class=off onclick=modalX() style="padding:6px 12px">✕</button></div>
+    <div style="font-size:30px;font-weight:800;margin-top:6px">$${f(p, 2)}</div>
+    <div class="${c.cls}" style="font-weight:600">${c.sign}$${f(Math.abs(c.abs), 2)}（${c.sign}${f(c.pct, 2)}%） <span class=m>今日</span></div>
+    <div id=hch style="margin:8px 0">${spark(HOLDC, up)}</div>
+    <b>你的持仓</b>
+    ${row('持有股数', f(h.qty) + ' 股')}${row('持仓市值', '$' + f(mv, 2))}${row('平均成本', '$' + f(h.avg_cost, 2))}
+    ${row('总收益', `<span class="${gain >= 0 ? 'u' : 'd'}">${gain >= 0 ? '+' : '-'}$${f(Math.abs(gain), 2)}（${gain >= 0 ? '+' : ''}${f(gp, 2)}%）</span>`)}
+    ${row('今日收益', `<span class="${day >= 0 ? 'u' : 'd'}">${day >= 0 ? '+' : '-'}$${f(Math.abs(day), 2)}</span>`)}
+    ${row('占总资产', f(share, 1) + '%')}
+    ${dv && +dv.y > 0 ? row('分红', `年化 ${f(dv.y * 100, 2)}% · 预计每天 +$${f(dv.e * dv.dps, 2)}`) : ''}
+    <div style="margin-top:12px"><b>卖出</b> <span class=m>可卖 ${f(h.qty)} 股</span></div>
+    <div class=r style="margin:6px 0">${[25, 50, 75, 100].map((n) => `<button class=off style="padding:8px 2px;margin:0" onclick="holdPct(${n})">${n}%</button>`).join('')}</div>
+    <input id=hq type=number min=1 max=${h.qty} placeholder="卖出股数" oninput=holdUp() style="width:100%">
+    <p class=m id=hes style="margin:6px 0">输入股数或点上面的比例</p>
+    <div class=r><button class=bd style="flex:2" onclick=holdSell()>卖出</button><button class=bu style="flex:1" onclick="pickGo('${sym}')">买入 / 看盘</button></div></div>`;
+    }
+    async function hold(sym) {
+      if (!HD[sym]) return;
+      HOLDS = sym;
+      HOLDC = [];
+      ldv();
+      modal(holdHtml());
+      const r = await sb.rpc('get_candles', { p_symbol: sym, p_bucket: 5, p_n: 72 });
+      if (r.data && HOLDS == sym) {
+        HOLDC = r.data
+          .slice()
+          .reverse()
+          .map((x) => +x.c);
+        const e = $('hch');
+        if (e) e.innerHTML = spark(HOLDC, HOLDC[HOLDC.length - 1] >= HOLDC[0]);
+      }
+    }
+    function holdUp() {
+      const q = Math.floor(+$('hq').value || 0);
+      $('hes').textContent = q > 0 ? `卖出 ${f(q)} 股，预计到账 $${f(holdEst(q), 2)}` : '输入股数或点上面的比例';
+    }
+    function holdPct(n) {
+      const h = HD[HOLDS];
+      if (!h) return;
+      $('hq').value = n == 100 ? h.qty : Math.max(1, Math.floor((h.qty * n) / 100));
+      holdUp();
+    }
+    async function holdSell() {
+      const sym = HOLDS,
+        h = HD[sym],
+        q = Math.floor(+$('hq').value || 0);
+      if (!h || q < 1) return msg('请输入要卖出的股数');
+      if (q > h.qty) return msg('持有的股数不够');
+      const r = await sb.rpc('trade', { p_symbol: sym, p_side: 'sell', p_qty: q });
+      if (r.error) {
+        sfx('err');
+        return msg(er(r.error));
+      }
+      sfx('sell');
+      msg('卖出 ' + f(q) + ' 股成功');
+      await ld('mid');
+      if (HD[sym]) modal(holdHtml());
+      else modalX();
+      R(true);
+    }
     V.p = () => {
       if (Date.now() - DVt > 15000) ldv();
       const k = Object.values(HD),
@@ -1299,7 +1425,7 @@
               const p = px(h.symbol),
                 g = (p - h.avg_cost) * h.qty,
                 c = chg(stk(h.symbol));
-              return `<tr onclick="pick('${h.symbol}')"><td>${h.symbol}<td>${f(h.qty)}<td>${f(h.avg_cost, 2)}<td>${f(p, 2)}<td class=${c.cls}>${c.sign}${f(c.pct, 2)}%<td class="${g >= 0 ? 'u' : 'd'}">${f(g)}</tr>`;
+              return `<tr onclick="hold('${h.symbol}')"><td>${h.symbol}<td>${f(h.qty)}<td>${f(h.avg_cost, 2)}<td>${f(p, 2)}<td class=${c.cls}>${c.sign}${f(c.pct, 2)}%<td class="${g >= 0 ? 'u' : 'd'}">${f(g)}</tr>`;
             })
             .join('') || '<tr><td>暂无持仓</tr>'
         }</table></div><button class=bd onclick=clr()>全部清仓</button>`
@@ -1318,7 +1444,7 @@
         cl = mw && mw.claimed;
       const row = (x) =>
         `<tr class="${x.username == me.username ? 'on' : ''}" onclick="home('${esc(x.username)}')"><td>${x.rnk < 4 ? ['🥇', '🥈', '🥉'][x.rnk - 1] : x.rnk}<td>${nm(x.username, x.name_color)} ${x.vip == null ? '' : `<span class=badge>${vn(+x.vip)}</span>`} ${dot(x.username)}<td>${w ? (x.pct >= 0 ? '+' : '') + f(x.pct * 100, 2) + '%<br><span class=m>$' + f(x.total) + '</span>' : '$' + f(x.total)}</tr>`;
-      return `<div class=c><div class=r><button class="${w ? '' : 'on'}" onclick="bd='g';go('b')">🌍 全球榜</button><button class="${w ? 'on' : ''}" onclick="bd='w';go('b')">📅 每周榜</button></div><table>${L.slice(0, 30).map(row).join('') || '<tr><td>暂无数据</tr>'}</table><p class=m>👆 点击玩家，查看 VIP 等级和他的家园 · 榜单每 30 秒更新一次 · 🤖 = 机器人玩家（和真人一起排名）</p></div>
+      return `<div class=c><div class=r><button class="${w ? '' : 'on'}" onclick="bd='g';go('b')">🌍 全球榜</button><button class="${w ? 'on' : ''}" onclick="bd='w';go('b')">📅 每周榜</button></div><table>${L.slice(0, 30).map(row).join('') || '<tr><td>暂无数据</tr>'}</table><p class=m>👆 点击玩家，查看 VIP 等级和他的家园 · 榜单每 30 秒更新一次</p></div>
     <div class=c><b>🎁 每周排名奖励</b><p class=m>周榜第1名💎1000 · 第2名💎600 · 第3名💎300 · 4-10名💎100 · 🔴可领取 🟢已领取</p>我的周榜排名：${wr ? '第 ' + wr + ' 名' : '暂无'}，可领 💎${d}<br><button onclick=claim() ${cl || !d ? 'disabled' : ''}>${cl ? '🟢 本周已领取' : d ? '🔴 领取奖励' : '未上榜'}</button><table>${RW.map((r) => `<tr><td>第${r.week}周<td>第${r.rnk}名<td>💎${r.diamonds}<td>${tm(r.created_at)}</tr>`).join('')}</table></div>`;
     };
     
@@ -1327,7 +1453,7 @@
       return (
         `<div class=c><b>📣 全屏通告卷</b> <span class=m>青铜 50 · 白银 100 · 黄金 150 · 蒂芙尼/粉红 300 · 彩虹 666（💎）· 全服屏幕飘过你的话</span>${BCO.map(bcRow).join('')}<button class=bu style="width:100%" onclick=bcBox()>📣 使用通告卷</button></div>` +
         `<div class=c><b>✏️ 改名卡</b> <span class=m>你有 ${+me.rename_cards || 0} 张 · 每人免费改名 1 次，之后每次用 1 张</span><div class=r><button onclick="nrc(1)">买 1 张 💎200</button><button class=off onclick="nrc(5)">买 5 张 💎1000</button></div></div>
-    <div class=c><b>🎨 名字颜色</b> <span class=m>排行榜、股东排名、好友等处显示你的名字颜色。粉色和蒂芙尼蓝带发光特效，彩虹带渐变流动特效。</span><div class=g style="margin-top:8px">${Object.entries(
+    <div class=c><b>🎨 名字颜色</b> <span class=m>排行榜、股东排名、好友等处显示你的名字颜色。红色：微光 + 流血🩸；橙色：微光；紫色：微光 + 漂浮；粉色 / 蒂芙尼蓝：发光 + 漂浮；彩虹：渐变流动 + 漂浮；黄色、绿色：纯色。</span><div class=g style="margin-top:8px">${Object.entries(
           NC,
         )
           .map(([k, v]) => {
@@ -1368,9 +1494,20 @@
       `<div class=c><b>👤 账号</b><p class=m>用户名：${nm(me.username, me.name_color)}</p></div><div class=c><b>✏️ 改名</b><p class=m>${me.rename_free_used ? '免费改名已用完。每次改名消耗 1 张改名卡（商城购买），你有 <b>' + (+me.rename_cards || 0) + '</b> 张。' : '你有 <b>1 次免费改名</b>机会，之后每次需要 1 张改名卡（商城购买）。'}改名后请用新名字登录，资产和数据都不变。</p><input id=rnn placeholder="新用户名（1-12个字符，可用emoji）"><button class=bu onclick=doRename() ${me.rename_free_used && !(+me.rename_cards > 0) ? 'disabled' : ''}>确认改名</button></div><div class=c><b>🔑 恢复码</b><p class=m>忘记密码时用它重置。重新生成后旧恢复码作废，请保存好。</p><button onclick=mrc()>生成 / 重新生成恢复码</button></div><div class=c><b style="color:var(--up)">⚠️ 删除账号</b><p class=m>永久删除账号及全部资产、持仓、合约和记录，无法恢复。需要输入密码确认。</p><input id=dp type=password placeholder="输入密码确认"><button class="bu wide" onclick=dacc()>永久删除账号</button></div>`;
     
     /* ----- 合约部分平仓 ----- */
-    let CCP = null;
+    let CCP = null,
+      SXQ = {},
+      SXt = 0;
+    const sxp = (sym) => (SXQ[sym] > 0 ? +SXQ[sym] : px(sym));
+    async function lsx() {
+      SXt = Date.now();
+      const r = await sb.rpc('settle_px_all');
+      if (r.data) {
+        SXQ = r.data;
+        if (tab == 'l') R(true);
+      }
+    }
     const ccE = (c) =>
-      Math.min(c.margin * 11, Math.max(0, c.margin * (1 + c.lev * (c.side == 'long' ? 1 : -1) * (px(c.symbol) / c.entry - 1))));
+      Math.min(c.margin * 11, Math.max(0, c.margin * (1 + c.lev * (c.side == 'long' ? 1 : -1) * (sxp(c.symbol) / c.entry - 1))));
     function ccp(id) {
       if (!CT.find((x) => x.id == id)) return;
       CCP = { id, p: 50 };
@@ -1405,8 +1542,69 @@
     }
     async function ccpGo() {
       const ok = await rp('close_contract_part', { p_id: CCP.id, p_pct: CCP.p }, '已平仓');
-      if (ok) modalX();
+      if (ok) {
+        SXt = 0;
+        modalX();
+      }
     }
+    
+    /* ----- 3D 图标：把文字里的 💎 / 💵 / 💰 自动换成 3D 图标（所有页面、弹窗、提示都生效） ----- */
+    const ICO_SVG = {
+      m: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><radialGradient id='a' cx='.32' cy='.28' r='.95'><stop offset='0' stop-color='#d9ffe6'/><stop offset='.4' stop-color='#34d27b'/><stop offset='1' stop-color='#0a6a35'/></radialGradient><linearGradient id='b' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0e8a43'/><stop offset='1' stop-color='#04361a'/></linearGradient><linearGradient id='c' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#fff' stop-opacity='.85'/><stop offset='1' stop-color='#fff' stop-opacity='0'/></linearGradient></defs><ellipse cx='32' cy='58' rx='20' ry='4' fill='#000' opacity='.25'/><circle cx='34' cy='36' r='25' fill='url(#b)'/><circle cx='32' cy='31' r='25' fill='url(#a)'/><circle cx='32' cy='31' r='20' fill='none' stroke='#0a6a35' stroke-width='1.6' opacity='.55'/><circle cx='32' cy='31' r='20.8' fill='none' stroke='#eafff1' stroke-width='1' opacity='.6'/><text x='32' y='41.5' font-family='Arial,Helvetica,sans-serif' font-weight='900' font-size='30' text-anchor='middle' fill='#04361a' opacity='.45' transform='translate(1,1.2)'>$</text><text x='32' y='41.5' font-family='Arial,Helvetica,sans-serif' font-weight='900' font-size='30' text-anchor='middle' fill='#f4fff8'>$</text><path d='M13 22 A21 21 0 0 1 32 10 A24 24 0 0 0 16 30 Z' fill='url(#c)' opacity='.8'/></svg>`,
+      d: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='t' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#ecfeff'/><stop offset='1' stop-color='#67e8f9'/></linearGradient><linearGradient id='l' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#67e8f9'/><stop offset='1' stop-color='#0ea5c9'/></linearGradient><linearGradient id='r' x1='1' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#22d3ee'/><stop offset='1' stop-color='#0369a1'/></linearGradient><linearGradient id='p' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#38bdf8'/><stop offset='1' stop-color='#075985'/></linearGradient></defs><ellipse cx='32' cy='58' rx='17' ry='3.5' fill='#000' opacity='.25'/><polygon points='8,26 20,12 26,26' fill='url(#l)'/><polygon points='20,12 44,12 38,26 26,26' fill='url(#t)'/><polygon points='44,12 56,26 38,26' fill='url(#r)'/><polygon points='8,26 26,26 32,56' fill='url(#l)' opacity='.95'/><polygon points='26,26 38,26 32,56' fill='url(#p)'/><polygon points='38,26 56,26 32,56' fill='url(#r)'/><polygon points='22,14 30,14 27,22 24,22' fill='#fff' opacity='.85'/><polygon points='12,26 17,26 24,46' fill='#fff' opacity='.28'/><polygon points='8,26 20,12 44,12 56,26 32,56' fill='none' stroke='#075985' stroke-width='1.4' stroke-linejoin='round' opacity='.8'/></svg>`,
+    };
+    (() => {
+      const st = document.createElement('style');
+      const u = (k) => `url("data:image/svg+xml,${encodeURIComponent(ICO_SVG[k])}")`;
+      st.textContent = `.ic3{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.28em;margin:0 .08em;background:center/contain no-repeat;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}.ic3.m{background-image:${u('m')}}.ic3.d{background-image:${u('d')}}`;
+      document.head.appendChild(st);
+    })();
+    const ICRE = /💎|💵|💰/;
+    const icoEl = (k) => {
+      const i = document.createElement('i');
+      i.className = 'ic3 ' + k;
+      return i;
+    };
+    function icoText(t) {
+      const v = t.nodeValue,
+        p = t.parentNode;
+      if (!p || !ICRE.test(v) || /^(SCRIPT|STYLE|TEXTAREA|INPUT|OPTION|TITLE|NOSCRIPT)$/.test(p.nodeName)) return;
+      if (typeof LANG != 'undefined' && LANG == 'en' && /[\u4e00-\u9fff]/.test(v)) return;
+      const fr = document.createDocumentFragment();
+      v.split(/(💎|💵|💰)/).forEach((x) => {
+        if (x == '💎') fr.append(icoEl('d'));
+        else if (x == '💵' || x == '💰') fr.append(icoEl('m'));
+        else if (x) fr.append(document.createTextNode(x));
+      });
+      p.replaceChild(fr, t);
+    }
+    function icoTree(n) {
+      if (n.nodeType == 3) return icoText(n);
+      if (n.nodeType != 1 || /^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT)$/.test(n.nodeName)) return;
+      const w = document.createTreeWalker(n, 4),
+        L = [];
+      let x;
+      while ((x = w.nextNode())) if (ICRE.test(x.nodeValue)) L.push(x);
+      L.forEach(icoText);
+    }
+    let icoQ = new Set(),
+      icoT = 0;
+    new MutationObserver((ms) => {
+      ms.forEach((m) => {
+        if (m.type == 'characterData') icoQ.add(m.target);
+        else m.addedNodes.forEach((n) => icoQ.add(n));
+      });
+      if (!icoT)
+        icoT = requestAnimationFrame(() => {
+          icoT = 0;
+          const q = icoQ;
+          icoQ = new Set();
+          q.forEach((n) => {
+            if (n.isConnected) icoTree(n);
+          });
+        });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    icoTree(document.body);
     
     /* ----- 📣 全屏通告卷 ----- */
     const BCK = {
@@ -1679,11 +1877,12 @@
     }
     V.l = () => {
       if (Date.now() - COt > 3000) coLoad();
+      if (Date.now() - SXt > 5000) lsx();
       const op = CT.filter((c) => c.status == 'open'),
         cl = CT.filter((c) => c.status != 'open').slice(0, 10),
-        eqf = (c) => Math.min(c.margin * 11, Math.max(0, c.margin * (1 + c.lev * (c.side == 'long' ? 1 : -1) * (px(c.symbol) / c.entry - 1))));
+        eqf = ccE;
       return `<div class=c><b>⚡ 合约交易</b> <span class=m>标的 ${sel} · 现价 $${f(px(sel), 2)}（回行情页点股票可切换）</span><div class=r style="margin:6px 0">${[2, 5, 10, 20, 50, 100].map((l) => `<button class="${l == lv ? 'on' : 'off'}" style="padding:6px 2px;margin:0" onclick="lv=${l};R(true)">${l}x</button>`).join('')}</div><input id=cmg type=number placeholder="保证金（金币，至少100）" value="${cm || ''}" oninput="cm=Math.floor(+this.value)"><div class=r><button class=bu onclick="oc('long')">📈 做多 ${lv}x</button><button class=bd onclick="oc('short')">📉 做空 ${lv}x</button></div><p class=m>仓位 $${f(cm * lv)} · 反向波动约 ${f(100 / lv, 2)}% 即爆仓归零 · 做空 = 股价下跌赚钱</p></div>
-    <div class=c><p class=m>🛡️ 规则：开仓价 / 平仓价按<b>最近 5 分钟均价</b>结算（下面显示的盈亏是按现价估算，仅供参考）；单张合约盈利最多为保证金的 10 倍；买卖股票和合约互不限制。<br>📊 今日合约次数（开仓+平仓）：<b>${CO ? CO.used : '-'} / ${CO ? CO.limit : '-'}</b>（VIP0 每天 50 次，每升 1 级翻倍，纽约时间 0 点刷新）</p></div>
+    <div class=c><p class=m>🛡️ 规则：开仓价 / 平仓价按<b>最近 5 分钟均价</b>结算（下面「持仓合约」显示的就是按结算价估算的到账金额，每 5 秒更新）；单张合约盈利最多为保证金的 10 倍；买卖股票和合约互不限制。<br>📊 今日合约次数（开仓+平仓）：<b>${CO ? CO.used : '-'} / ${CO ? CO.limit : '-'}</b>（VIP0 每天 50 次，每升 1 级翻倍，纽约时间 0 点刷新）</p></div>
     <div class="c sc"><b>持仓合约</b><table>${
         op
           .map((c) => {
@@ -1717,15 +1916,14 @@
       return `<div class=sheet style="border-top:6px solid var(${c})"><div class=m>${tag(x)} · ${esc(S.name)}（${x.symbol}）</div><h3>${esc(x.headline)}</h3><p>${esc(x.body)}</p><p class=big style="color:var(${c})">${g ? '利好' : '利空'}：${imp2(x)}</p><div class=r><button onclick="nwGo('${x.symbol}')">查看并交易</button><button class=off onclick=popX()>关闭</button></div></div>`;
     }
     function nwGo(s) {
-      popX();
-      pick(s);
+      pickGo(s);
     }
     const mvList = () =>
       ST.filter((x) => +x.price > 0)
         .map((x) => ({ s: x.symbol, p: +x.price / ref(x) - 1 }))
         .sort((a, b) => b.p - a.p);
     const mvChip = (x) =>
-      `<span onclick="pick('${x.s}')" style="display:inline-block;cursor:pointer;border:1px solid #8884;border-radius:20px;padding:6px 12px;margin:4px 4px 0 0;white-space:nowrap">${x.s} <b class="${x.p >= 0 ? 'u' : 'd'}">${x.p >= 0 ? '▲' : '▼'}${f(Math.abs(x.p) * 100, 2)}%</b></span>`;
+      `<span onclick="pickGo('${x.s}')" style="display:inline-block;cursor:pointer;border:1px solid #8884;border-radius:20px;padding:6px 12px;margin:4px 4px 0 0;white-space:nowrap">${x.s} <b class="${x.p >= 0 ? 'u' : 'd'}">${x.p >= 0 ? '▲' : '▼'}${f(Math.abs(x.p) * 100, 2)}%</b></span>`;
     const mvHtml = () => {
       const L = mvList(),
         up = L.filter((x) => x.p > 0).slice(0, 9),
@@ -1756,7 +1954,7 @@
         `<div class=c><b>📰 财经新闻</b><p class=m>突发新闻让股价瞬间暴涨暴跌；趋势新闻会在之后持续推动股价（途中可能反弹）。等级低只能看到持续时间短的新闻。</p></div>` +
         (NW.map((x) => {
           const g = x.tone == 'good';
-          return `<div class=c onclick="pick('${x.symbol}')"><b class="${g ? 'u' : 'd'}">${g ? '利好' : '利空'}</b> <span class=m>${tag(x)} · ${esc(stk(x.symbol).name)} · ${tm(x.created_at)}</span><br><b>${esc(x.headline)}</b><p class=m>${esc(x.body)}</p><span class="${g ? 'u' : 'd'}">${imp2(x)}</span></div>`;
+          return `<div class=c onclick="pickGo('${x.symbol}')"><b class="${g ? 'u' : 'd'}">${g ? '利好' : '利空'}</b> <span class=m>${tag(x)} · ${esc(stk(x.symbol).name)} · ${tm(x.created_at)}</span><br><b>${esc(x.headline)}</b><p class=m>${esc(x.body)}</p><span class="${g ? 'u' : 'd'}">${imp2(x)}</span></div>`;
         }).join('') || '<div class=c>暂无新闻</div>')
       );
     };
@@ -3968,7 +4166,7 @@
     const packInfo = (g) =>
       g.tiers
         ? '🎲 随机抽奖：' + g.tiers.map((t) => t.p + '%').join(' / ') + '（打开前可查看概率）'
-        : `${g.gold ? '💰 $' + f(g.gold) + ' ' : ''}${g.diamonds ? '💎 ' + f(g.diamonds) + ' ' : ''}${(g.frags || []).length ? '🧩 ' + g.frags.map((x) => fl(x.fam) + x.no + '号×' + x.n).join('、') : ''}${
+        : `${g.gold ? '💰 $' + f(g.gold) + ' ' : ''}${g.diamonds ? '💎 ' + f(g.diamonds) + ' ' : ''}${(g.frags || []).length ? '🧩 ' + g.frags.map((x) => fl(x.fam) + x.no + '号×' + x.n).join('、') : ''}${g.rc ? '✏️ 改名卡×' + g.rc + ' ' : ''}${
             g.bc && Object.keys(g.bc).length
               ? '📣 ' +
                 Object.entries(g.bc)
@@ -5427,8 +5625,8 @@
       '只能转给好友 · 24 小时最多转出 $': 'Friends only · max $',
       '· 新账号注册满 48 小时后才能转账': 'sent out per 24 hours · new accounts can transfer after 48 hours',
       '🛡️ 规则：开仓价 / 平仓价按': '🛡️ Rules: open/close prices use the ',
-      '结算（下面显示的盈亏是按现价估算，仅供参考）；单张合约盈利最多为保证金的 10 倍；买卖股票和合约互不限制。':
-        ' (P/L shown below is estimated at the current price, for reference only); profit per contract is capped at 10× margin; stock and contract trading do not restrict each other.',
+      '结算（下面「持仓合约」显示的就是按结算价估算的到账金额，每 5 秒更新）；单张合约盈利最多为保证金的 10 倍；买卖股票和合约互不限制。':
+        ' (the amounts in “Open contracts” below are estimated at the settlement price, refreshed every 5 s); profit per contract is capped at 10× margin; stock and contract trading do not restrict each other.',
       '📊 今日合约次数（开仓+平仓）：': '📊 Contract ops today (open+close): ',
       '（VIP0 每天 50 次，每升 1 级翻倍，纽约时间 0 点刷新）': ' (VIP0: 50/day, doubles each VIP level, resets at 0:00 New York time)',
       '今天合约买卖次数已用完（你是 VIP': 'Daily contract limit reached (you are VIP',
@@ -5631,6 +5829,27 @@
       '领取分红 $': 'Dividends claimed $',
       '还没有可领取的分红（每天纽约时间 0 点结算，要持满一整期才有）':
         'No dividends to claim yet (settled daily at 0:00 New York time; full period holding required)',
+      已全部平仓: 'Fully closed',
+      可用资金: 'Available cash',
+      '年化 ': 'Annual ',
+      '改名卡×': 'Rename card ×',
+      你的持仓: 'Your position',
+      持有股数: 'Shares held',
+      持仓市值: 'Market value',
+      平均成本: 'Average cost',
+      总收益: 'Total return',
+      今日收益: "Today's return",
+      占总资产: '% of portfolio',
+      ' · 预计每天 +$': ' · est. per day +$',
+      卖出股数: 'Shares to sell',
+      输入股数或点上面的比例: 'Enter shares or tap a percentage',
+      '买入 / 看盘': 'Buy / View',
+      暂无走势数据: 'No chart data',
+      请输入要卖出的股数: 'Enter shares to sell',
+      持有的股数不够: 'Not enough shares',
+      '预计到账 $': 'estimated proceeds $',
+      '红色：微光 + 流血🩸；橙色：微光；紫色：微光 + 漂浮；粉色 / 蒂芙尼蓝：发光 + 漂浮；彩虹：渐变流动 + 漂浮；黄色、绿色：纯色。':
+        'Red: glow + blood 🩸; Orange: glow; Purple: glow + floaters; Pink / Tiffany: glow + floaters; Rainbow: flowing gradient + floaters; Yellow, Green: plain.',
     };
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
     const ENRE = new RegExp(ENK.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
