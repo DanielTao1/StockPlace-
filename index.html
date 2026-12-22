@@ -188,25 +188,23 @@
 
     /* v1.54 名字特效：橙=亮光+🍊 黄=微光+🍌 绿=微光+🌳 彩虹=霓虹+牛哥/NewBie 黑=烟雾+渐变黑白+变大变小 */
     .nw { position: relative; display: inline-block; }
-    .nf { position: absolute; left: var(--x); bottom: 45%; font-size: var(--s, .65em); font-style: normal; line-height: 1; opacity: 0; pointer-events: none; z-index: 2; animation: nfx var(--t) ease-out var(--d) infinite; will-change: transform, opacity; }
+    .nf { position: absolute; left: var(--x); bottom: 45%; font-size: var(--s, .65em); font-style: normal; line-height: 1; opacity: 0; pointer-events: none; z-index: 2; animation: nfx var(--t) ease-out var(--d) infinite; }
     @keyframes nfx { 0% { transform: translate3d(0,0,0) scale(.5) rotate(0); opacity: 0; } 18% { opacity: 1; } 100% { transform: translate3d(var(--dx,0), calc(var(--h) * -1), 0) scale(1.15) rotate(28deg); opacity: 0; } }
     .nor { color: #ff9800; text-shadow: 0 0 5px #ff9800bb, 0 0 11px #ff5a00aa; animation: norg 2.6s ease-in-out infinite; }
     @keyframes norg { 0%,100% { text-shadow: 0 0 4px #ff980088, 0 0 9px #ff5a0066; } 50% { text-shadow: 0 0 7px #ffb347cc, 0 0 14px #ff5a00aa; } }
     .nyl { color: #ffd600; font-weight: 700; text-shadow: 0 0 3px #ffd60055; }
     .ngr { color: #22c55e; font-weight: 700; text-shadow: 0 0 3px #22c55e55; }
     .nrb { background: linear-gradient(90deg,#ff1744,#ff9100,#ffee00,#00ff6a,#00e5ff,#2979ff,#d500f9,#ff1744); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; font-weight: 900;
-      animation: nrb 2.4s linear infinite, nrbn 4s linear infinite; }
-    @keyframes nrbn { 0% { filter: saturate(1.8) brightness(1.3) drop-shadow(0 0 3px #fffa) drop-shadow(0 0 8px #ff2bd6aa) drop-shadow(0 0 15px #00e5ffaa) hue-rotate(0); } 100% { filter: saturate(1.8) brightness(1.3) drop-shadow(0 0 3px #fffa) drop-shadow(0 0 8px #ff2bd6aa) drop-shadow(0 0 15px #00e5ffaa) hue-rotate(360deg); } }
+      filter: saturate(1.8) brightness(1.3) drop-shadow(0 0 3px #fffa) drop-shadow(0 0 9px #ff2bd699); animation: nrb 2.4s linear infinite; }
     .nrb::before, .nrb::after { display: none; }
     .nrbw::before { content: ''; position: absolute; inset: -.5em -1em; background: radial-gradient(closest-side, #ff2bd655, #00e5ff33 55%, #0000 75%); pointer-events: none; animation: nhal 3s ease-in-out infinite; }
     .nrbw .nf { font-weight: 900; color: hsl(var(--hh), 100%, 62%); text-shadow: 0 0 6px currentColor, 0 0 12px currentColor; }
     @keyframes nhal { 0%,100% { opacity: .55; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.08); } }
-    .nbk { position: relative; display: inline-block; font-weight: 900; color: #000; -webkit-text-stroke: .5px #ffffff66; letter-spacing: .02em; transform-origin: 50% 60%; animation: nbki 4.2s ease-in-out infinite, nbks 2.4s ease-in-out infinite; will-change: transform, filter; }
-    @keyframes nbki { 0%,100% { filter: invert(0) drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px #7c3aed) drop-shadow(0 0 18px #4c1d95); } 50% { filter: invert(1) drop-shadow(0 0 3px #000) drop-shadow(0 0 10px #a78bfa) drop-shadow(0 0 22px #6d28d9); } }
+    .nbk { position: relative; display: inline-block; font-weight: 900; color: #000; -webkit-text-stroke: .5px #ffffff77; letter-spacing: .02em; text-shadow: 0 0 6px #7c3aed, 0 0 14px #6d28d9; transform-origin: 50% 60%; animation: nbki 4.2s ease-in-out infinite, nbks 2.4s ease-in-out infinite; }
+    @keyframes nbki { 0%,100% { color: #000; -webkit-text-stroke-color: #ffffff88; } 50% { color: #fff; -webkit-text-stroke-color: #000; } }
     @keyframes nbks { 0%,100% { transform: scale(1) rotate(0); } 25% { transform: scale(1.12) rotate(-1.2deg); } 50% { transform: scale(.97); } 75% { transform: scale(1.15) rotate(1.2deg); } }
     .nbkw::before { content: ''; position: absolute; inset: -.8em -1.3em; background: radial-gradient(closest-side, #7c3aed77, #1e1b4b44 55%, #0000 76%); pointer-events: none; animation: nhal 2.4s ease-in-out infinite; }
-    .nbkw .nf { filter: drop-shadow(0 0 4px #a78bfa); }
-    .nsm { position: absolute; left: var(--x); bottom: 20%; width: 1.5em; height: 1.5em; border-radius: 50%; background: radial-gradient(circle, #c4b5fdaa, #3b0764aa 45%, #0000 70%); filter: blur(3px); opacity: 0; pointer-events: none; animation: nsmk var(--t) ease-out var(--d) infinite; will-change: transform, opacity; }
+    .nsm { position: absolute; left: var(--x); bottom: 20%; width: 1.5em; height: 1.5em; border-radius: 50%; background: radial-gradient(circle, #c4b5fdaa, #3b0764aa 45%, #0000 70%); opacity: 0; pointer-events: none; animation: nsmk var(--t) ease-out var(--d) infinite; }
     @keyframes nsmk { 0% { transform: translate3d(0,0,0) scale(.4); opacity: 0; } 25% { opacity: .85; } 100% { transform: translate3d(var(--dx), -2.6em, 0) scale(1.9); opacity: 0; } }
     .off10 { display: inline-block; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 10px; background: linear-gradient(90deg,#111,#4c1d95); color: #fff; box-shadow: 0 0 8px #7c3aed99; vertical-align: 1px; }
     .ast { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -218,6 +216,8 @@
     .asc .kv b { font-size: 12px; }
     .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
     .chips button { padding: 6px 10px; margin: 0; font-size: 13px; }
+    body.tz .nf, body.tz .nsm, body.tz .nrb, body.tz .nbk, body.tz .nrbw::before, body.tz .nbkw::before, body.tz .nor, body.tz .nrd, body.tz .nrd::before, body.tz .nrd::after { animation: none !important; }
+    body.tz .nf, body.tz .nsm { display: none; }
 </style>
 </head>
 <body>
@@ -2158,6 +2158,7 @@
       BJbet = 1000,
       BJnew = new Map(),
       BJlock = 0,
+      BJt0 = 0,
       BJbal0 = 0,
       BJs = { lucky: 0, p213: 0, pp: 0 },
       BJsc = 1000;
@@ -2182,7 +2183,7 @@
     };
     const pk = (c, key) => {
       const nw = BJnew.has(key),
-        d = nw ? `style="--d:${(BJnew.get(key) * 1.7).toFixed(1)}s"` : '';
+        d = nw ? `style="--d:${(BJnew.get(key) * 1.7 - (Date.now() - BJt0) / 1000).toFixed(2)}s"` : '';
       if (c == null) return `<div class="pk bk${nw ? ' nw' : ''}" ${d}></div>`;
       const su = SU[Math.floor(c / 13)],
         rd = Math.floor(c / 13) == 1 || Math.floor(c / 13) == 2 ? ' rd' : '';
@@ -2243,13 +2244,15 @@
         nk.sort((x, y) => ord(x) - ord(y));
         BJnew = new Map(nk.map((k, i) => [k, i]));
         const ms = nk.length ? (nk.length - 1) * 1700 + 3100 : 0;
-        BJlock = Date.now() + ms;
+        BJt0 = Date.now();
+        BJlock = BJt0 + ms;
         clearTimeout(bjDo.t);
         bjDo.t = setTimeout(() => {
           BJnew = new Map();
         }, ms + 200);
         sfx('buy');
         const fin = () => {
+          BJnew = new Map();
           me.cash = BJ.bal;
           if (BJ.phase == 'done') sfx(BJ.net > 0 ? 'claim' : BJ.net < 0 ? 'sell' : 'ok');
           R(true);
@@ -2651,6 +2654,7 @@
         auth();
         return;
       }
+      document.body.classList.toggle('tz', tab == 'z'); // 玩赌场时暂停名字特效动画，避免手机卡顿
       const mw = WK.find((x) => x.username == me.username),
         bad = mw && mw.rnk <= 10 && !mw.claimed ? '🔴' : '';
       if (tab == 'c' && hldFor != csym) {
