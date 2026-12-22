@@ -2194,7 +2194,8 @@
       return `<div class=c><b>📅 每日签到</b> <span class=m>已累计签到 ${CK.total} 天 · 纽约时间 0 点刷新 · 漏签不会重来，接着往下签</span>
     <div class=m style="margin-top:4px">当前进度：第 <b>${dn}</b> / 28 天（每 7 天一个大奖）</div></div>
     <div class=c>${rows}</div>
-    <div class=c>${nx ? `<p class=m style="text-align:center;margin:0">👆 点上面发光的第 <b>${nx}</b> 天格子领取　+$${f(rw2[0])}${rw2[1] ? '　+💎' + rw2[1] : ''}</p>` : `<p class=m style="text-align:center;margin:0">✅ 今天已签到 · 下次签到还有 ${ckLeft()}</p>`}</div>`;
+    <div class=c>${nx ? `<p class=m style="text-align:center;margin:0">👆 点上面发光的第 <b>${nx}</b> 天格子领取　+$${f(rw2[0])}${rw2[1] ? '　+💎' + rw2[1] : ''}</p>` : `<p class=m style="text-align:center;margin:0">✅ 今天已签到 · 下次签到还有 ${ckLeft()}</p>`}</div>
+    <div class=c><b>👑 VIP 加成</b> <span class=m>你的等级每天可领 ${CK.allowed || 1} 次当天奖励（VIP 等级 + 1 次）· 今天已领 ${CK.n || 0} 次</span>${CK.claimed && CK.extra > 0 ? `<button class="bu wide" style="margin-top:8px" onclick=ckGo()>🎁 再领一次第 ${CK.done} 天奖励（还剩 ${CK.extra} 次）　+$${f(CKR(CK.done)[0])}${CKR(CK.done)[1] ? '　+💎' + CKR(CK.done)[1] : ''}</button>` : CK.claimed ? '<p class=m style="margin:6px 0 0">今天的次数已用完</p>' : '<p class=m style="margin:6px 0 0">先点上面的格子完成今天第 1 次签到，之后可再领</p>'}</div>`;
     };
     /* ---------- 🎰 赌场：21点 ---------- */
     let CUR = 'g'; // 赌场下注币种：g 金币 / d 砖石
@@ -2678,7 +2679,7 @@
       dG = '<span style="font-size:.55em;vertical-align:middle;opacity:.9">🟢</span>';
     const fragPend = () => ((FT && FT.fams) || []).reduce((s, a) => s + a.pending.reduce((x, y) => x + y, 0), 0);
     const dotPack = () => (PK.some((g) => g.status == 'redeemed') ? dR : PK.some((g) => g.status == 'opened') ? dG : '');
-    const dotCk = () => (CK ? (CK.claimed ? dG : dR) : '');
+    const dotCk = () => (CK ? (CK.claimed && !(CK.extra > 0) ? dG : dR) : '');
     const dotAsset = () => {
       if (!me || !MYA.length) return '';
       const p = pendInc();
@@ -4575,7 +4576,7 @@
       return (
         `<div class=c><b>🎁 每日福利</b><p class=m>${l ? `你的等级每天可领 💎${f(d)}（每24小时一次）` : 'VIP0 暂无福利，升级到 VIP1 即可每天领钻石'}</p><button class="${can ? 'bu' : 'off'} wide" ${can ? '' : 'disabled'} onclick=vday()>${l ? (can ? '领取今日 💎' + f(d) : '今日已领取 ✓') : 'VIP1 解锁'}</button></div>` +
         vipMain() +
-        `<div class=c><b>📋 VIP福利一览</b><p class=m>情报 = 提前知道哪些公司未来会涨跌以及持续多久（途中可能有反弹）。等级越高，能看到的持续时间越长、公司越多。SVIP1 额外有独家新闻（仅SVIP可见）。VIP0 只能看到持续约30分钟的新闻。</p><table><tr><th>等级<th>每日钻石<th>情报时长≤<th>公司数<th>碎片率<th>合成率<th>开仓/天<th>发消息/3h<th>CEO调价/天</tr>${DAY.map((x, i) => `<tr class="${i == l ? 'on' : ''}"><td>${vn(i)}<td>${x ? '💎' + f(x) : '—'}<td>${i ? fmt(MAXM[i]) : '35分钟'}<td>${i ? TIPN[i] : '—'}<td>${30 + i * 6}%<td>${30 + i * 4}%<td>${100 * 2 ** i}<td>${i + 1}<td>${i + 1}</tr>`).join('')}</table></div>
+        `<div class=c><b>📋 VIP福利一览</b><p class=m>情报 = 提前知道哪些公司未来会涨跌以及持续多久（途中可能有反弹）。等级越高，能看到的持续时间越长、公司越多。SVIP1 额外有独家新闻（仅SVIP可见）。VIP0 只能看到持续约30分钟的新闻。</p><table><tr><th>等级<th>每日钻石<th>情报时长≤<th>公司数<th>碎片率<th>合成率<th>开仓/天<th>发消息/3h<th>CEO调价/天<th>签到/天</tr>${DAY.map((x, i) => `<tr class="${i == l ? 'on' : ''}"><td>${vn(i)}<td>${x ? '💎' + f(x) : '—'}<td>${i ? fmt(MAXM[i]) : '35分钟'}<td>${i ? TIPN[i] : '—'}<td>${30 + i * 6}%<td>${30 + i * 4}%<td>${100 * 2 ** i}<td>${i + 1}<td>${i + 1}<td>${i + 1}</tr>`).join('')}</table></div>
     <div class=c><b>🎖️ VIP 所有福利说明</b><p class=m>
     💎 <b>每日钻石</b>：每 24 小时领一次，等级越高越多（SVIP1 每天 5000）。<br>
     🔮 <b>未来走势情报</b>：提前看到哪些公司将涨跌、持续多久；等级越高看得越远、家数越多。SVIP1 另有独家新闻。<br>
@@ -4584,7 +4585,7 @@
     ⚡ <b>合约开仓次数</b>：每天 100 × 2^VIP 次，只算开仓，平仓不算（纽约时间 0 点刷新）。<br>
     📢 <b>发布公司消息</b>：持股 30% 以上；每家公司每 3 小时可发 VIP+1 次。<br>
     🎛️ <b>CEO 调动股价</b>：持股 51% 以上；每家公司每天 VIP+1 次，每次 ±1%~5%。<br>
-    🏅 <b>聊天室</b>：名字旁显示你的 VIP 徽章。<br>
+    📅 <b>每日签到次数</b>：每天可领 VIP 等级 + 1 次「当天奖励」（VIP1 2 次、VIP2 3 次 … SVIP1 11 次）。第 1 次正常签到，之后每次再领一份同一天的奖励，连续天数不变（纽约时间 0 点刷新）。<br>🏅 <b>聊天室</b>：名字旁显示你的 VIP 徽章。<br>
     🎖️ <b>VIP 物品</b>：合成后使用，增加 VIP 经验用来升级。</p></div>`
       );
     };
