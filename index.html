@@ -185,6 +185,39 @@
     @keyframes pkbk { from { opacity: 0; transform: translate(-60px,-44px) rotate(-14deg); } }
     @keyframes pcin { 0%, 24% { opacity: 0; } 30%, 100% { opacity: 1; } }
     @keyframes pc2 { 0%, 44% { opacity: 0; } 50%, 100% { opacity: 1; } }
+
+    /* v1.54 名字特效：橙=亮光+🍊 黄=微光+🍌 绿=微光+🌳 彩虹=霓虹+牛哥/NewBie 黑=烟雾+渐变黑白+变大变小 */
+    .nw { position: relative; display: inline-block; }
+    .nf { position: absolute; left: var(--x); bottom: 45%; font-size: var(--s, .65em); font-style: normal; line-height: 1; opacity: 0; pointer-events: none; z-index: 2; animation: nfx var(--t) ease-out var(--d) infinite; will-change: transform, opacity; }
+    @keyframes nfx { 0% { transform: translate3d(0,0,0) scale(.5) rotate(0); opacity: 0; } 18% { opacity: 1; } 100% { transform: translate3d(var(--dx,0), calc(var(--h) * -1), 0) scale(1.15) rotate(28deg); opacity: 0; } }
+    .nor { color: #ff9800; text-shadow: 0 0 5px #ff9800bb, 0 0 11px #ff5a00aa; animation: norg 2.6s ease-in-out infinite; }
+    @keyframes norg { 0%,100% { text-shadow: 0 0 4px #ff980088, 0 0 9px #ff5a0066; } 50% { text-shadow: 0 0 7px #ffb347cc, 0 0 14px #ff5a00aa; } }
+    .nyl { color: #ffd600; font-weight: 700; text-shadow: 0 0 3px #ffd60055; }
+    .ngr { color: #22c55e; font-weight: 700; text-shadow: 0 0 3px #22c55e55; }
+    .nrb { background: linear-gradient(90deg,#ff1744,#ff9100,#ffee00,#00ff6a,#00e5ff,#2979ff,#d500f9,#ff1744); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; font-weight: 900;
+      animation: nrb 2.4s linear infinite, nrbn 4s linear infinite; }
+    @keyframes nrbn { 0% { filter: saturate(1.8) brightness(1.3) drop-shadow(0 0 3px #fffa) drop-shadow(0 0 8px #ff2bd6aa) drop-shadow(0 0 15px #00e5ffaa) hue-rotate(0); } 100% { filter: saturate(1.8) brightness(1.3) drop-shadow(0 0 3px #fffa) drop-shadow(0 0 8px #ff2bd6aa) drop-shadow(0 0 15px #00e5ffaa) hue-rotate(360deg); } }
+    .nrb::before, .nrb::after { display: none; }
+    .nrbw::before { content: ''; position: absolute; inset: -.5em -1em; background: radial-gradient(closest-side, #ff2bd655, #00e5ff33 55%, #0000 75%); pointer-events: none; animation: nhal 3s ease-in-out infinite; }
+    .nrbw .nf { font-weight: 900; color: hsl(var(--hh), 100%, 62%); text-shadow: 0 0 6px currentColor, 0 0 12px currentColor; }
+    @keyframes nhal { 0%,100% { opacity: .55; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.08); } }
+    .nbk { position: relative; display: inline-block; font-weight: 900; color: #000; -webkit-text-stroke: .5px #ffffff66; letter-spacing: .02em; transform-origin: 50% 60%; animation: nbki 4.2s ease-in-out infinite, nbks 2.4s ease-in-out infinite; will-change: transform, filter; }
+    @keyframes nbki { 0%,100% { filter: invert(0) drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px #7c3aed) drop-shadow(0 0 18px #4c1d95); } 50% { filter: invert(1) drop-shadow(0 0 3px #000) drop-shadow(0 0 10px #a78bfa) drop-shadow(0 0 22px #6d28d9); } }
+    @keyframes nbks { 0%,100% { transform: scale(1) rotate(0); } 25% { transform: scale(1.12) rotate(-1.2deg); } 50% { transform: scale(.97); } 75% { transform: scale(1.15) rotate(1.2deg); } }
+    .nbkw::before { content: ''; position: absolute; inset: -.8em -1.3em; background: radial-gradient(closest-side, #7c3aed77, #1e1b4b44 55%, #0000 76%); pointer-events: none; animation: nhal 2.4s ease-in-out infinite; }
+    .nbkw .nf { filter: drop-shadow(0 0 4px #a78bfa); }
+    .nsm { position: absolute; left: var(--x); bottom: 20%; width: 1.5em; height: 1.5em; border-radius: 50%; background: radial-gradient(circle, #c4b5fdaa, #3b0764aa 45%, #0000 70%); filter: blur(3px); opacity: 0; pointer-events: none; animation: nsmk var(--t) ease-out var(--d) infinite; will-change: transform, opacity; }
+    @keyframes nsmk { 0% { transform: translate3d(0,0,0) scale(.4); opacity: 0; } 25% { opacity: .85; } 100% { transform: translate3d(var(--dx), -2.6em, 0) scale(1.9); opacity: 0; } }
+    .off10 { display: inline-block; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 10px; background: linear-gradient(90deg,#111,#4c1d95); color: #fff; box-shadow: 0 0 8px #7c3aed99; vertical-align: 1px; }
+    .ast { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .asc { background: #8881; border: 1px solid #8883; border-radius: 12px; padding: 8px; position: relative; }
+    .asc .ar { width: 100%; max-width: 110px; margin: 0 auto; }
+    .asc .tg { position: absolute; top: 6px; right: 6px; font-size: 11px; font-weight: 800; background: #111; color: #fff; padding: 1px 7px; border-radius: 10px; }
+    .asc .own { position: absolute; top: 6px; left: 6px; font-size: 11px; font-weight: 800; background: var(--ac); color: #fff; padding: 1px 7px; border-radius: 10px; }
+    .asc .kv { display: flex; justify-content: space-between; font-size: 12px; padding: 2px 0; border-bottom: 1px dashed #8883; }
+    .asc .kv b { font-size: 12px; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+    .chips button { padding: 6px 10px; margin: 0; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -383,16 +416,63 @@
       pink: ['粉色', '#ff6ec7'],
       tiffany: ['蒂芙尼蓝', '#0abab5'],
       rainbow: ['彩虹', ''],
+      black: ['黑色', '#000'],
     };
-    const NCP = { red: 666, orange: 300, yellow: 100, green: 100, purple: 999, pink: 1999, tiffany: 3690, rainbow: 9999 };
-    const NCF = { red: 'nrd', orange: 'nor', purple: 'npl', pink: 'npk', tiffany: 'ntf', rainbow: 'nrb' };
+    const NCP = { red: 666, orange: 300, yellow: 200, green: 100, purple: 999, pink: 1999, tiffany: 3690, rainbow: 9999 };
+    const NCF = {
+      red: 'nrd',
+      orange: 'nor',
+      yellow: 'nyl',
+      green: 'ngr',
+      black: 'nbk',
+      purple: 'npl',
+      pink: 'npk',
+      tiffany: 'ntf',
+      rainbow: 'nrb',
+    };
     const nameOk = (n) => {
       const l = [...n].length;
       return l >= 1 && l <= 12 && !/[<>"'&`$%{}()\[\];:\/|\\\s\u0000-\u001f]/.test(n);
     };
     const NAMEMSG = '名字 1-12 个字符，可以用中英文、数字、emoji；不能有空格，也不能有这些符号：< > " \' & ` $ % { } ( ) [ ] ; : / | \\';
+    const NFX = {
+      orange: ['🍊', '🍊', '🍊', '🍊'],
+      yellow: ['🍌', '🍌', '🍌'],
+      green: ['🌳', '🌳', '🌳'],
+      rainbow: ['牛', '哥', 'N', 'e', 'w', 'B', 'i', 'e', '✨', '⭐', '🌈', '✨', '牛', '哥'],
+      black: ['💀', '👿', '🌑', '🕷️', '🦇', '☠️', '🔥', '🌑', '👹'],
+    };
+    const NFS = {
+      orange: [0, 100, 1.3, 0.62],
+      yellow: [0, 100, 1.3, 0.62],
+      green: [0, 100, 1.5, 0.66],
+      rainbow: [-45, 145, 2.4, 0.7],
+      black: [-35, 135, 2.8, 0.72],
+    };
+    const nmFx = (c, n) => {
+      const L = NFX[c],
+        [a, b, h, sz] = NFS[c];
+      let o = '';
+      L.forEach((ch, i) => {
+        const x = a + ((b - a) * (i + 0.5)) / L.length,
+          d = ((i * 0.43) % 3).toFixed(2),
+          t = (2.5 + (i % 4) * 0.45).toFixed(2),
+          dx = ((i % 2 ? 1 : -1) * (0.2 + (i % 3) * 0.3)).toFixed(2);
+        o += `<s class=nf style="--x:${x.toFixed(0)}%;--d:${d}s;--t:${t}s;--h:${h}em;--dx:${dx}em;--s:${sz}em;--hh:${(i * 47) % 360}">${ch}</s>`;
+      });
+      if (c == 'black')
+        for (let i = 0; i < 5; i++)
+          o += `<s class=nsm style="--x:${-10 + i * 24}%;--d:${(i * 0.55).toFixed(2)}s;--t:${(2.6 + (i % 3) * 0.5).toFixed(2)}s;--dx:${((i % 2 ? 1 : -1) * 0.5).toFixed(2)}em"></s>`;
+      return `<span class="nw ${c == 'rainbow' ? 'nrbw' : c == 'black' ? 'nbkw' : ''}"><span class=${NCF[c]}>${esc(n)}</span>${o}</span>`;
+    };
     const nm = (n, c) =>
-      c && NCF[c] ? `<span class=${NCF[c]}>${esc(n)}</span>` : c && NC[c] ? `<span style="color:${NC[c][1]}">${esc(n)}</span>` : esc(n);
+      c && NFX[c]
+        ? nmFx(c, n)
+        : c && NCF[c]
+          ? `<span class=${NCF[c]}>${esc(n)}</span>`
+          : c && NC[c]
+            ? `<span style="color:${NC[c][1]}">${esc(n)}</span>`
+            : esc(n);
     const dot = (n) => {
       const w = WK.find((x) => x.username == n);
       return w && w.rnk <= 10 ? (w.claimed ? '🟢' : '🔴') : '';
@@ -574,7 +654,7 @@
     <div style="clear:both"></div><div class=m style="margin-top:4px">总资产</div><div id=hv class=hv></div><div id=hdl></div>
     <svg id=hsv viewBox="0 0 300 64" preserveAspectRatio="none" style="width:100%;height:64px;display:block;margin:4px 0;touch-action:pan-y" onpointerdown="ahMove(event)" onpointermove="ahMove(event)" onpointerup="ahEnd()" onpointerleave="ahEnd()" onpointercancel="ahEnd()"></svg>
     <div class=r style="margin:0">${AHR.map((r) => `<button class="${r[0] == ahd ? 'on' : 'off'}" style="padding:5px 0;margin:0;font-size:13px" onclick="ahSet(${r[0]})">${r[1]}</button>`).join('')}</div>
-    <div style="margin-top:6px"><button onclick="go('w')" class=sm style="float:right;padding:4px 10px">💬 聊天${dotChat()}</button>💵 可用资金 $${f(me.cash)} · 💎 ${f(me.diamonds)} <button onclick="home(me.username)" class=sm style="padding:4px 10px;margin-left:6px">信息家园</button></div></div>`;
+    <div style="margin-top:6px"><button onclick="go('w')" class=sm style="float:right;padding:4px 10px">💬 聊天${dotChat()}</button>💵 可用资金 $${f(me.cash)} · 💎 ${f(me.diamonds)}${me.name_color == 'black' ? ' <span class=off10>🖤 10%OFF</span>' : ''} <button onclick="home(me.username)" class=sm style="padding:4px 10px;margin-left:6px">信息家园</button></div></div>`;
       if (head.shell !== shell) {
         head.shell = shell;
         $('hd').innerHTML = shell;
@@ -1271,6 +1351,7 @@
           SXt = 0;
         }),
       ba = (id) => rp('buy_asset_v2', { p_item: id }, '购买成功').then((o) => o && fragTick()),
+      baN = (id, n) => rp('buy_asset_n', { p_item: id, p_n: n }, '购买成功').then((o) => o && fragTick()),
       clm = () => rp('claim_income_v2', {}, '收益已到账'),
       vup = () => rp('vip_upgrade', {}, '升级成功'),
       vui = (k, t, n) => rp('use_vip_item', { p_kind: k, p_tier: t, p_n: n }, '已使用'),
@@ -1471,15 +1552,17 @@
     
     V.s = () => {
       if (Date.now() - BIt > 3000) bcInv();
+      bkLoad();
       return (
         `<div class=c><b>📣 全屏通告卷</b> <span class=m>青铜 50 · 白银 100 · 黄金 150 · 蒂芙尼/粉红 300 · 彩虹 666（💎）· 全服屏幕飘过你的话</span>${BCO.map(bcRow).join('')}<button class=bu style="width:100%" onclick=bcBox()>📣 使用通告卷</button></div>` +
         `<div class=c><b>✏️ 改名卡</b> <span class=m>你有 ${+me.rename_cards || 0} 张 · 每人免费改名 1 次，之后每次用 1 张</span><div class=r><button onclick="nrc(1)">买 1 张 💎200</button><button class=off onclick="nrc(5)">买 5 张 💎1000</button></div></div>
-    <div class=c><b>🎨 名字颜色</b> <span class=m>排行榜、股东排名、好友等处显示你的名字颜色。红色：微光 + 流血🩸；橙色：微光；紫色：微光 + 漂浮；粉色 / 蒂芙尼蓝：发光 + 漂浮；彩虹：渐变流动 + 漂浮；黄色、绿色：纯色。</span><div class=g style="margin-top:8px">${Object.entries(
+    <div class=c><b>🎨 名字颜色</b> <span class=m>排行榜、股东排名、好友等处显示你的名字颜色。红色：亮光 + 流血🩸；橙色：亮光 + 🍊；黄色：微光 + 🍌；绿色：微光 + 🌳；紫色：微光 + 漂浮；粉色 / 蒂芙尼蓝：发光 + 漂浮；彩虹：霓虹渐变 + 牛哥 / NewBie 字母漂浮；🖤 黑色：持有任意公司 1% 以上股份免费领取，装备后买资产 10% OFF。</span><div class=g id=ncs style="margin-top:8px">${Object.entries(
           NC,
         )
           .map(([k, v]) => {
             const o = (me.name_colors || []).includes(k);
-            return `<div class=c style="text-align:center"><div class=big>${nm(v[0], k)}</div><span class=m>${o ? '已拥有' : '💎' + NCP[k]}</span><br>${me.name_color == k ? '<button disabled>使用中</button>' : o ? `<button onclick="nuse('${k}')">使用</button>` : `<button onclick="nbuy('${k}')">购买</button>`}</div>`;
+            const bk = k == 'black';
+            return `<div class=c style="text-align:center"><div class=big>${nm(v[0], k)}</div><span class=m>${o ? '已拥有' : bk ? '不能购买' : '💎' + NCP[k]}</span><br>${me.name_color == k ? '<button disabled>使用中</button>' : o ? `<button onclick="nuse('${k}')">使用</button>` : bk ? (BKS.elig ? '<button class=bu onclick="bkClaim()">🖤 领取</button>' : '<button disabled>不可领取</button><p class=m style="margin:4px 0">持有任意公司股份 ≥1% 才能领取</p>') : `<button onclick="nbuy('${k}')">购买</button>`}</div>`;
           })
           .join('')}</div>${me.name_color ? '<button class=off onclick="nuse(\'\')">恢复默认颜色</button>' : ''}</div>
     <div class=c><b>💎→💰 兑换金币</b> <span class=m>1💎 = 20,000金币</span><div class=r><input id=ex type=number min=1 placeholder="钻石数"><button onclick=exch()>兑换</button></div></div>
@@ -1627,6 +1710,48 @@
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
     icoTree(document.body);
     
+    /* ----- 🖤 黑色名字：持有任意公司 ≥1% 股份就能领取，掉到 1% 以下自动收回 ----- */
+    let BKS = { elig: false, owned: false },
+      BKt = 0,
+      BKpop = false;
+    async function bkLoad(force) {
+      if (!me || (!force && Date.now() - BKt < 4000)) return;
+      BKt = Date.now();
+      const r = await sb.rpc('black_state');
+      if (!r.data || r.data.elig === undefined) return;
+      const was = BKS;
+      BKS = r.data;
+      if ((me.name_colors || []).includes('black') && !BKS.owned) {
+        await ld(true);
+        R(true);
+        msg('🖤 你的持股已低于 1%，黑色名字已收回');
+        return;
+      }
+      if (BKS.elig && !BKS.owned && !BKpop && !typing()) {
+        BKpop = true;
+        modal(
+          `<div class=sheet style="text-align:center"><div class=big style="font-size:44px">🖤</div><b style="font-size:18px">你解锁了「黑色名字」！</b><p class=m>你持有 <b>${esc(BKS.sym)}</b> ${f(BKS.pct, 2)}% 的股份（≥1%）。<br>黑色名字：神秘烟雾 + 暗黑闪光特效，装备后<b>购买资产 10% OFF</b>。<br>持股掉到 1% 以下会自动收回。</p><button class="bu wide" onclick="bkClaim()">🖤 立即领取</button><button class="off wide" onclick="modalX()">稍后再说</button></div>`,
+        );
+      } else if (was.elig != BKS.elig || was.owned != BKS.owned) {
+        if (tab == 's') R(true);
+      }
+    }
+    async function bkClaim() {
+      const ok = await rp('claim_black', {}, '已领取黑色名字');
+      if (ok) {
+        modalX();
+        BKS.owned = true;
+        await ld(true);
+        go('s');
+        setTimeout(() => {
+          const e = $('ncs');
+          if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 500);
+      }
+    }
+    setInterval(() => {
+      if (me && !document.hidden) bkLoad();
+    }, 15000);
     /* ----- 📣 全屏通告卷 ----- */
     const BCK = {
       bronze: {
@@ -1677,7 +1802,7 @@
         gl: '#ff5fa8',
         p: ['💖', '🌸', '💗', '✨'],
         pn: 14,
-        ray: 0,
+        ray: '#ff5fa8',
       },
       rainbow: {
         pr: 666,
@@ -1711,7 +1836,7 @@
         c = BCK[k],
         v = Math.max(0, Math.min(10, +x.v || 0));
       const rays = c.ray
-        ? `<div class=bcr style="background:${c.ray == 'rainbow' ? 'conic-gradient(from 0deg,#ff3b3b22,#ffe60044,#35d84a22,#2ec5ff44,#7a5cff22,#e44cff44,#ff3b3b22)' : `repeating-conic-gradient(from 0deg,${c.ray}55 0 8deg,transparent 8deg 22deg)`}"></div>`
+        ? `<div class=bcr style="background:${c.ray == 'rainbow' ? 'repeating-conic-gradient(from 0deg,#ff3b3b66 0 6deg,transparent 6deg 14deg,#ffe60066 14deg 20deg,transparent 20deg 28deg,#35d84a66 28deg 34deg,transparent 34deg 42deg,#2ec5ff66 42deg 48deg,transparent 48deg 56deg,#e44cff66 56deg 62deg,transparent 62deg 72deg)' : `repeating-conic-gradient(from 0deg,${c.ray}55 0 8deg,transparent 8deg 22deg)`}"></div>`
         : '';
       let ps = '';
       for (let i = 0; i < c.pn; i++)
@@ -2763,36 +2888,64 @@
       return { v, g };
     }
     
+    let AF = 'all',
+      ASo = 'def';
+    const asSet = (k, v) => {
+      if (k == 'f') AF = v;
+      else ASo = v;
+      R(true);
+    };
     V.a = () => {
+      bkLoad();
       const G = {};
       MYA.forEach((u) => (G[u.item_id] = G[u.item_id] || []).push(u));
-      const row = (c, n, rt, btn) =>
-        `<div class="row"><div style="width:76px;flex:none">${art(c)}</div><div><b>${esc(c.name)}</b>${n ? ' ×' + n : ''}<br><span class=m>${rt}</span></div>${btn}</div>`;
-      return `<div class=c><b>🏙️ 投资资产</b><p class=m>房产、商铺每天按买入价产生金币收益；汽车折旧，但每天产出钻石。收益最多累积72小时，持有期间一直产生。<b>出售只结算被卖掉的那几个，其它资产的收益照常累积，不会被清零。</b></p>待领取 <b id=pinc>…</b><br><button onclick=clm()>领取收益</button> <span class=m>钻石满1个才发放，零头会继续累积</span></div>
-    ${fragPanel()}
-    <div class=c><b>我的资产</b>${
-        Object.entries(G)
-          .map(([id, us]) => {
-            const c = catOf(+id);
-            return row(
-              c,
-              us.length,
-              `总值 $${f(us.reduce((s, u) => s + val(u, c), 0))} · ${yl(c)}`,
-              `<button onclick="sellOpen(${id})" class=sm style="flex:none;padding:6px 10px">出售</button>`,
-            );
-          })
-          .join('') || '<p class=m>暂无资产</p>'
-      }</div>
-    <div class="c sc"><b>购买</b>${CAT.filter((c) => c.active !== false)
-        .map((c) =>
-          row(
-            c,
-            (G[c.id] || []).length,
-            `$${f(c.price)} · ${yl(c)} · 产出 ${fl(famOf(c))}碎片`,
-            `<button onclick="ba(${c.id})" class=sm style="flex:none;padding:6px 12px">买</button>`,
-          ),
-        )
-        .join('')}</div>`;
+      const off = me.name_color == 'black',
+        pr = (c) => (off ? Math.round(c.price * 0.9) : +c.price);
+      const tv = MYA.reduce((t, u) => t + val(u, catOf(u.item_id)), 0),
+        dg = MYA.reduce((t, u) => {
+          const c = catOf(u.item_id);
+          return t + (c.kind == 'car' ? 0 : u.bought_price * (c.rate || 0) * 24);
+        }, 0),
+        dd = MYA.reduce((t, u) => t + (catOf(u.item_id).dia_rate || 0), 0);
+      const stat = (a, b2) =>
+        `<div style="flex:1;text-align:center;background:#8881;border-radius:10px;padding:6px 2px"><div class=m style="font-size:11px">${a}</div><b>${b2}</b></div>`;
+      const KF = [
+          ['all', '全部'],
+          ['house', '🏠 房子'],
+          ['shop', '🏪 商铺'],
+          ['car', '🚗 汽车'],
+        ],
+        SO = [
+          ['def', '默认'],
+          ['p', '价格 ↑'],
+          ['y', '收益率 ↓'],
+          ['b', '回本最快'],
+        ];
+      const yr = (c) => (c.kind == 'car' ? -1 : c.rate || 0);
+      let list = CAT.filter((c) => c.active !== false && (AF == 'all' || c.kind == AF));
+      if (ASo == 'p') list = list.sort((x, y2) => x.price - y2.price);
+      else if (ASo == 'y' || ASo == 'b') list = list.sort((x, y2) => yr(y2) - yr(x));
+      const card = (c) => {
+        const n = (G[c.id] || []).length,
+          car = c.kind == 'car',
+          dly = car ? 0 : c.price * (c.rate || 0) * 24;
+        return `<div class=asc>${n ? `<span class=own>持有 ×${n}</span>` : ''}${off ? '<span class=tg>10%OFF</span>' : ''}<div class=ar style="margin-top:${n || off ? 18 : 0}px">${art(c)}</div><b>${esc(c.name)}</b>
+    <div class=kv><span class=m>价格</span><span>${off ? `<s class=m>$${f(c.price)}</s> ` : ''}<b>$${f(pr(c))}</b></span></div>
+    <div class=kv><span class=m>${car ? '每天产出' : '每天收益'}</span><b class=u>${car ? '💎' + f(c.dia_rate || 0, 2) : '+$' + f(dly)}</b></div>
+    <div class=kv><span class=m>${car ? '折旧' : '日收益率'}</span><b>${car ? '0.5% / 天' : f((c.rate || 0) * 2400, 2) + '%'}</b></div>
+    <div class=kv><span class=m>回本时间</span><b>${car ? '—' : f(1 / ((c.rate || 0.0001) * 24), 0) + ' 天'}</b></div>
+    <div class=kv><span class=m>产出碎片</span><b>${fl(famOf(c))}</b></div>
+    <div class=r style="margin-top:6px"><button class=bu style="flex:1;margin:0;padding:8px 0" onclick="ba(${c.id})">买 1</button><button class=off style="flex:1;margin:0;padding:8px 0" onclick="baN(${c.id},5)">买 5</button>${n ? `<button class=bd style="flex:1;margin:0;padding:8px 0" onclick="sellOpen(${c.id})">卖</button>` : ''}</div></div>`;
+      };
+      return `<div class=c><b>🏙️ 投资资产</b> ${off ? '<span class=off10>🖤 10%OFF 已生效</span>' : '<span class=m>装备 🖤 黑色名字：买资产 10% OFF</span>'}
+    <div class=r style="margin:8px 0">${stat('资产总值', '$' + f(tv))}${stat('每天金币', '+$' + f(dg))}${stat('每天钻石', '💎' + f(dd, 2))}</div>
+    <div class=r style="align-items:center"><div style="flex:1">待领取 <b id=pinc>…</b><br><span class=m>最多累积 72 小时 · 钻石满 1 个才发放</span></div><button class=bu style="flex:none;padding:10px 16px" onclick="clm()">领取收益</button></div></div>
+    <div class=c><b>🛒 资产市场</b>
+    <div class=chips>${KF.map(([k, n]) => `<button class="${AF == k ? 'on' : 'off'}" onclick="asSet('f','${k}')">${n}</button>`).join('')}</div>
+    <div class=chips>${SO.map(([k, n]) => `<button class="${ASo == k ? 'on' : 'off'}" onclick="asSet('s','${k}')">${n}</button>`).join('')}</div>
+    <div class=ast>${list.map(card).join('') || '<p class=m>没有这类资产</p>'}</div>
+    <p class=m>房子 / 商铺每天按<b>买入价</b>产生金币；汽车折旧、每天产出钻石。出售只结算被卖的那几个，其它资产的收益照常累积。${off ? '黑色名字折扣只减少购买价，收益仍按原价计算。' : ''}</p></div>
+    ${fragPanel()}`;
     };
     
     /* ----- 出售数量面板 ----- */
@@ -4669,7 +4822,7 @@
       做空: 'Short',
       先卖最早买的: 'sells the earliest bought first',
       免费: 'Free',
-      '🤖 9 个机器人玩家，每天各连续工作 12 小时（美东）自动买卖、买资产、合成碎片。8 个是新手，有赚有亏；1 个是高手。机器人不占玩家榜和每周奖励名额。点击可查看家园。':
+      '🤖 9 个机器人玩家，每天 24 小时全天工作自动买卖、买资产、合成碎片。8 个是新手，有赚有亏；1 个是高手。机器人不占玩家榜和每周奖励名额。点击可查看家园。':
         '🤖 9 bot players, each trading automatically for 12 consecutive hours a day (US Eastern): trading, buying assets, synthesizing fragments. 8 are beginners (wins and losses); 1 is an expert. Bots do not take player-board or weekly-reward spots. Tap to visit their home.',
       机器人榜: 'Bot board',
       正在交易: 'Trading now',
@@ -5981,6 +6134,35 @@
       '自定义边注筹码（100 – 100,000）': 'Custom side-bet chip (100 – 100,000)',
       '自定义下注（100 – 100,000,000）': 'Custom bet (100 – 100,000,000)',
       '自定义筹码金额（点区域就加这么多）': 'Custom chip amount (tap an area to add it)',
+      '黑色：持有任意公司 1% 以上股份免费领取，装备后买资产 10% OFF。':
+        'Black: free with 1%+ ownership of any company; 10% OFF assets when equipped.',
+      不能购买: 'Not for sale',
+      领取: 'Claim',
+      不可领取: 'Locked',
+      '持有任意公司股份 ≥1% 才能领取': 'Need 1%+ ownership of any company',
+      '你解锁了「黑色名字」！': 'You unlocked the Black name!',
+      立即领取: 'Claim now',
+      稍后再说: 'Later',
+      资产总值: 'Assets value',
+      每天金币: 'Gold / day',
+      每天钻石: 'Diamonds / day',
+      待领取: 'Pending',
+      领取收益: 'Claim income',
+      资产市场: 'Asset market',
+      每天收益: 'Daily income',
+      每天产出: 'Daily output',
+      日收益率: 'Daily yield',
+      回本时间: 'Payback',
+      产出碎片: 'Fragments',
+      '买 1': 'Buy 1',
+      '买 5': 'Buy 5',
+      '持有 ×': 'Owned ×',
+      '价格 ↑': 'Price ↑',
+      '收益率 ↓': 'Yield ↓',
+      回本最快: 'Fastest payback',
+      '装备 🖤 黑色名字：买资产 10% OFF': 'Equip 🖤 Black name: 10% OFF assets',
+      '🖤 10%OFF 已生效': '🖤 10%OFF active',
+      你已经领取过了: 'Already claimed',
     };
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
     const ENRE = new RegExp(ENK.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
