@@ -1200,7 +1200,7 @@
       if (!T) return q * P;
       const held = (HD[sel] || { qty: 0 }).qty,
         F = (held + q) / T;
-      return q * P * (1 + impF(q, P, T) / 2) * (1 + 1.5 * Math.max(0, F - 0.1));
+      return q * P * (1 + impF(q, P, T) / 2) * (1 + 0.5 * Math.max(0, F - 0.1));
     };
     const mxq = () => {
       if (!tmode) return (HD[sel] || { qty: 0 }).qty;
@@ -1264,7 +1264,7 @@
       let info = `${tmode ? '可买' : '可卖'} ${f(mxq())} 股 · 金额 $${f(tmode ? ecost(tq) : tq * p, 2)}`;
       if (tq > 0 && S.total_shares) info += ` · 预计推动股价 ${tmode ? '+' : '−'}${f(impF(tq, p, S.total_shares) * 100, 2)}%`;
       if (tmode && tq > 0 && S.total_shares && ((HD[sel] || { qty: 0 }).qty + tq) / S.total_shares > 0.1)
-        info += ` · 含控股溢价 +${f(1.5 * (((HD[sel] || { qty: 0 }).qty + tq) / S.total_shares - 0.1) * 100, 1)}%`;
+        info += ` · 含控股溢价 +${f(0.5 * (((HD[sel] || { qty: 0 }).qty + tq) / S.total_shares - 0.1) * 100, 1)}%`;
       const ctl = !tmode && isCtl(sel);
       if (ctl) info = '👑 你是控股股东，不能在这里直接卖出。请到「公司」页出售公司（或强制出售）。';
       $('tinfo').textContent = info;
