@@ -284,7 +284,8 @@
       HD = {},
       CT = [],
       CD = []; // 股票 / 持仓 / 合约 / K线
-    let NQ = {};
+    let NQ = {},
+      CB = {};
     let ADM,
       CK = null,
       WK = [],
@@ -872,6 +873,12 @@
             if (tab == 'c' && csym == cs0) R();
           }
         });
+        sb.rpc('ceo_boost_left', { p_symbol: cs0 }).then((q) => {
+          if (q.data) {
+            CB[cs0] = q.data;
+            if (tab == 'c' && csym == cs0) R();
+          }
+        });
       }
       if (tab == 'z' && !BACbusy && !BACplay) {
         const r2 = await sb.rpc('bac_state');
@@ -1255,7 +1262,8 @@
       vup = () => rp('vip_upgrade', {}, '升级成功'),
       vui = (k, t, n) => rp('use_vip_item', { p_kind: k, p_tier: t, p_n: n }, '已使用'),
       vday = () => rp('claim_vip_daily', {}, '领取成功'),
-      sy = (k) => rp('synth_fragments', { p_kind: k }, '合成完成');
+      sy = (k) => rp('synth_fragments', { p_kind: k }, '合成完成'),
+      syA = (t) => rp('synth_all', { p_tier: t || null }, '一键合成完成');
     
     /* ---------- 9. 页面 ---------- */
     const V = {};
@@ -1882,7 +1890,7 @@
         cl = CT.filter((c) => c.status != 'open').slice(0, 10),
         eqf = ccE;
       return `<div class=c><b>⚡ 合约交易</b> <span class=m>标的 ${sel} · 现价 $${f(px(sel), 2)}（回行情页点股票可切换）</span><div class=r style="margin:6px 0">${[2, 5, 10, 20, 50, 100].map((l) => `<button class="${l == lv ? 'on' : 'off'}" style="padding:6px 2px;margin:0" onclick="lv=${l};R(true)">${l}x</button>`).join('')}</div><input id=cmg type=number placeholder="保证金（金币，至少100）" value="${cm || ''}" oninput="cm=Math.floor(+this.value)"><div class=r><button class=bu onclick="oc('long')">📈 做多 ${lv}x</button><button class=bd onclick="oc('short')">📉 做空 ${lv}x</button></div><p class=m>仓位 $${f(cm * lv)} · 反向波动约 ${f(100 / lv, 2)}% 即爆仓归零 · 做空 = 股价下跌赚钱</p></div>
-    <div class=c><p class=m>🛡️ 规则：开仓价 / 平仓价按<b>最近 5 分钟均价</b>结算（下面「持仓合约」显示的就是按结算价估算的到账金额，每 5 秒更新）；单张合约盈利最多为保证金的 10 倍；买卖股票和合约互不限制。<br>📊 今日合约次数（开仓+平仓）：<b>${CO ? CO.used : '-'} / ${CO ? CO.limit : '-'}</b>（VIP0 每天 50 次，每升 1 级翻倍，纽约时间 0 点刷新）</p></div>
+    <div class=c><p class=m>🛡️ 规则：开仓价 / 平仓价都按<b>实时现价</b>结算（下面「持仓合约」显示的就是现在平仓的到账金额）；单张合约盈利最多为保证金的 10 倍；买卖股票和合约互不限制。<br>📊 今日开仓次数（只算开仓，平仓不算）：<b>${CO ? CO.used : '-'} / ${CO ? CO.limit : '-'}</b>（VIP0 每天 100 次，每升 1 级翻倍，纽约时间 0 点刷新）</p></div>
     <div class="c sc"><b>持仓合约</b><table>${
         op
           .map((c) => {
@@ -2962,12 +2970,19 @@
           )
           .join('') || '<tr><td>暂无记录</tr>'
       }</table></div>`;
+      const SYT = { 1: 0, 2: 0, 3: 0 };
+      ['car', 'house', 'shop'].forEach((k) =>
+        [1, 2, 3].forEach((t) => {
+          if ([1, 2, 3].every((i) => own(k + t, i))) SYT[t] = 1;
+        }),
+      );
+      const SYC = SYT[1] || SYT[2] || SYT[3];
       const synth =
-        `<div class=c><b>🧩 碎片合成</b><p class=m>碎片来自<b>资产产出</b>：在「资产」页手动领取后进入这里。每种需要集齐自己的 1-3 号各一张，合成成功得到对应VIP物品：普通 +${XPV[0]} / 高级 +${XPV[1]} / 豪华 +${XPV[2]} 经验。失败会损失随机1张碎片。缺碎片可以去「🔄交易所」买。</p></div>` +
+        `<div class=c><b>🧩 碎片合成</b><p class=m>碎片来自<b>资产产出</b>：在「资产」页手动领取后进入这里。每种需要集齐自己的 1-3 号各一张，合成成功得到对应VIP物品：普通 +${XPV[0]} / 高级 +${XPV[1]} / 豪华 +${XPV[2]} 经验。失败会损失随机1张碎片。缺碎片可以去「🔄交易所」买。</p><button class="${SYC ? 'bu' : 'off'} wide" ${SYC ? '' : 'disabled'} onclick="syA()">⚡ 一键合成全部（把能合成的都合成，直到碎片不够）</button></div>` +
         [1, 2, 3]
           .map(
             (t) =>
-              `<div class=c><b style="font-size:16px">${['🥉', '🥈', '🥇'][t - 1]} ${TNm[t - 1]}级</b> <span class=m>合成得 +${XPV[t - 1]} 经验</span>${[
+              `<div class=c><b style="font-size:16px">${['🥉', '🥈', '🥇'][t - 1]} ${TNm[t - 1]}级</b> <span class=m>合成得 +${XPV[t - 1]} 经验</span> <button class="${SYT[t] ? 'bu' : 'off'} sm" ${SYT[t] ? '' : 'disabled'} style="float:right;margin:0" onclick="syA(${t})">⚡ 一键合成本级</button>${[
                 'car',
                 'house',
                 'shop',
@@ -3053,7 +3068,14 @@
     };
     
     /* ---------- 12. 公司与控股 ---------- */
+    const bstPanel = () => {
+      const b = CB[csym] || {},
+        al = b.allowed || 1,
+        us = b.used || 0;
+      return `<b>🎛️ 调动股价</b> <span class=m>免费 · 每天 ${al} 次（你是 ${vn(vlv())}：1 次 + 每升 1 级多 1 次）· 今天已用 ${us}，还剩 <b>${Math.max(0, al - us)}</b> 次</span><p class=m>选择拉升或打压，幅度 1%–5%。调价后 24 小时内不能出售公司。</p><div class=r><select id=cbd style="flex:1"><option value=up>📈 拉升</option><option value=down>📉 打压</option></select><select id=cbp style="flex:1">${[1, 2, 3, 4, 5].map((x) => `<option value=${x}>${x}%</option>`).join('')}</select></div><button class=bu style="width:100%" onclick=cBoost()>执行调价</button>`;
+    };
     const ownerPanel = () => `<div class=c><b>👑 大股东权限</b><p class=m>控股期间不能对自己的公司开杠杆合约；价格影响有上限，防止过度操纵。</p>
+    ${bstPanel()}<b>📝 编辑公司简介</b> <span class=m>免费 · 10-120字 · 10分钟一次 · 所有人在公司页都能看到</span><textarea id=cab maxlength=120 rows=3 placeholder="写下你的公司简介（10-120字）" style="width:100%">${esc((CI[csym] || {}).about || '')}</textarea><button style="width:100%" onclick=cAbout()>保存简介</button>
     <b>✏️ 改名</b> <span class=m>$200,000 · 24小时一次</span><input id=cnm maxlength=8 placeholder="新公司名（2-8字）"><button style="width:100%" onclick=cRename()>改名</button>
     <b>💹 回购股份（推高股价）</b> <span class=m>用自己的钱买入流通股，最多推高5% · 1小时一次</span><input id=cba type=number placeholder="回购金额（至少 $10,000）"><button class=bu style="width:100%" onclick=cBuy()>回购</button>
     <b>📉 增发新股（套现，股价下跌）</b> <span class=m>按95%市价发行，每增发1%股价约 −0.8%；持股比例被稀释，可能失去控股</span><select id=cis><option value=1>1%</option><option value=2>2%</option><option value=3>3%</option><option value=4>4%</option><option value=5>5%</option></select><button class=bd style="width:100%" onclick=cIss()>增发</button>
@@ -3102,8 +3124,8 @@
     <div class=r style="margin:6px 0">${TFS.map((t, i) => `<button class="${i == tf ? 'on' : 'off'}" style="padding:6px 2px;margin:0" onclick="stf(${i})">${t[0]}</button>`).join('')}</div>
     <div id=ohlc class=m style="min-height:18px">点击K线查看价格 · 当前周期 <span class="${rg >= 0 ? 'u' : 'd'}">${rg >= 0 ? '+' : ''}${f(rg, 2)}%</span></div><canvas id=cv></canvas></div>`;
       const about = P
-        ? `<div class=c><b>ℹ️ 公司简介</b><p>${esc(LANG == 'en' ? P.about_en : P.about_zh)}</p><table>
-    <tr><td>CEO<td>${esc(P.ceo)}</tr><tr><td>总部<td>${esc(LANG == 'en' ? P.hq_en : P.hq_zh)}</tr><tr><td>成立<td>${P.founded}</tr><tr><td>员工<td>${f(P.emp_k * 1000)}</tr></table></div>
+        ? `<div class=c><b>ℹ️ 公司简介</b><p>${C.about ? '<span class=nt>' + esc(C.about) + '</span>' : esc(LANG == 'en' ? P.about_en : P.about_zh)}</p>${C.about ? '<p class=m>👑 以上是 CEO 写的简介</p>' : ''}<table>
+    <tr><td>CEO<td>${own ? '👑 ' + nm(own, C.owner_color) : esc(P.ceo)}</tr><tr><td>总部<td>${esc(LANG == 'en' ? P.hq_en : P.hq_zh)}</tr><tr><td>成立<td>${P.founded}</tr><tr><td>员工<td>${f(P.emp_k * 1000)}</tr></table></div>
     <div class=c><b>📊 最近一年财报</b> <span class=m>约数 · 来自公开财报</span><table><tr><td><td class=m>最近一年<td class=m>前一年<td class=m>同比</tr>
     <tr><td>营收<td>${money(P.rev)}<td>${money(P.rev_prev)}<td>${grc(gr(+P.rev, +P.rev_prev))}</tr>
     <tr><td>净利润<td class="${P.ni >= 0 ? 'u' : 'd'}">${money(P.ni)}<td class="${P.ni_prev >= 0 ? 'u' : 'd'}">${money(P.ni_prev)}<td>${grc(gr(+P.ni, +P.ni_prev))}</tr>
@@ -3111,7 +3133,7 @@
         : '<div class=c><b>ℹ️ 公司简介</b><p class=m>加载中…</p></div>';
       const holders = `<div class=c><b>🏢 游戏内股权</b> ${own ? '👑 控股：' + nm(own, C.owner_color) : '<span class=m>暂无控股股东</span>'}<br><span class=m>总股本 ${f(ts)} 股 · 市值 $${f(S.price * ts)}</span>
     <table><tr><td>董事会（锁定）<td>30.00%</tr><tr><td>玩家持有<td>${pct(held)}（${f(held)} 股）</tr><tr><td>散户 / 未售出<td>${f(Math.max(0, 70 - (ts ? (held / ts) * 100 : 0)), 2)}%（可购买 ${f(free)} 股）</tr><tr><td>我的持股<td>${pct(my)}（${f(my)} 股）</tr></table>
-    ${isO ? '<p class=u><b>你是控股大股东 👑</b></p>' : `<p class=m>距离控股还需 ${f(need)} 股 ≈ $${f(need * S.price)}（${pct(need)}）。每家公司：董事会持股30%（锁定），持股超过51%成为控股大股东，可改名、发公告、回购/增发、出售公司。</p>`}</div>
+    ${isO ? '<p class=u><b>你是控股大股东 👑</b></p>' : `<p class=m>距离控股还需 ${f(need)} 股 ≈ $${f(need * S.price)}（${pct(need)}）。每家公司：董事会持股30%（锁定），持股超过30%可以发公司消息；持股超过51%成为 CEO（控股大股东），可改名、编辑简介、调动股价、回购/增发、出售公司。</p>`}</div>
     <div class=c><b>前五大股东</b><table>${HLD.map((h, i) => `<tr><td>${i + 1}<td>${nm(h.n, h.c)}<td>${pct(h.q)}<td class=m>${f(h.q)}股</tr>`).join('') || '<tr><td>暂无玩家持股</tr>'}</table></div>`;
       const nws = `<div class=c><b>📰 ${esc(S.name)} 相关新闻</b>${
         news
@@ -3124,9 +3146,9 @@
       const nq = NQ[csym] || {},
         vl = vlv();
       const newsP =
-        my > 0
-          ? `<div class=c><b>📢 发布公司消息</b> <span class=m>持有这家公司的股票就能发 · $50,000 一条</span>
-    <p class=m>你是 <b>${vn(vl)}</b>：每 3 小时可发 <b>${vl + 1}</b> 次（每升一级多 1 次，每家公司分开算）${nq.allowed ? ` · 已用 ${nq.used}，还剩 <b>${nq.left}</b> 次${nq.left == 0 && nq.next_at ? '，下次可发：' + tm(nq.next_at) : ''}` : ''}<br>${isO ? '控股股东：利好 +2%~+6%，利空 −3%~−8%' : '普通股东：影响减半（利好 +1%~+3%，利空 −1.5%~−4%）；持股 51% 以上影响更大'}</p>
+        my >= ts * 0.3
+          ? `<div class=c><b>📢 发布公司消息</b> <span class=m>持股 30% 以上才能发 · $50,000 一条</span>
+    <p class=m>你是 <b>${vn(vl)}</b>：每 3 小时可发 <b>${vl + 1}</b> 次（每升一级多 1 次，每家公司分开算）${nq.allowed ? ` · 已用 ${nq.used}，还剩 <b>${nq.left}</b> 次${nq.left == 0 && nq.next_at ? '，下次可发：' + tm(nq.next_at) : ''}` : ''}<br>${isO ? 'CEO：利好 +2%~+6%，利空 −3%~−8%' : '大股东（30%~51%）：影响减半（利好 +1%~+3%，利空 −1.5%~−4%）；成为 CEO（51%）后影响翻倍'}</p>
     <select id=cnt><option value=good>🟢 利好消息</option><option value=bad>🔴 利空 / 丑闻消息</option></select><input id=cnh maxlength=30 placeholder="标题（4-30字）"><input id=cnb maxlength=120 placeholder="内容（10-120字）"><button style="width:100%" onclick=cNews()>发布消息</button></div>`
           : '';
       return head + about + holders + nws + newsP + (isO ? ownerPanel() : '');
@@ -3149,6 +3171,13 @@
         { p_symbol: csym, p_tone: $('cnt').value, p_headline: $('cnh').value.trim(), p_body: $('cnb').value.trim() },
         '消息已发布',
       ).then((o) => o && ft().then(() => R(true)));
+    cAbout = () =>
+      rp('company_edit', { p_symbol: csym, p_about: $('cab').value.trim() }, '公司简介已更新').then((o) => o && ft().then(() => R(true)));
+    cBoost = () =>
+      rp('ceo_boost', { p_symbol: csym, p_dir: $('cbd').value, p_pct: +$('cbp').value }, '调价完成').then((o) => {
+        ld();
+        ft().then(() => R(true));
+      });
     cBuy = () => rp('buyback', { p_symbol: csym, p_amount: Math.floor(+$('cba').value) }, '回购完成');
     cIss = () => rp('issue_shares', { p_symbol: csym, p_pct: +$('cis').value }, '增发完成');
     cSell = () => {
@@ -4119,7 +4148,17 @@
       return (
         `<div class=c><b>🎁 每日福利</b><p class=m>${l ? `你的等级每天可领 💎${f(d)}（每24小时一次）` : 'VIP0 暂无福利，升级到 VIP1 即可每天领钻石'}</p><button class="${can ? 'bu' : 'off'} wide" ${can ? '' : 'disabled'} onclick=vday()>${l ? (can ? '领取今日 💎' + f(d) : '今日已领取 ✓') : 'VIP1 解锁'}</button></div>` +
         vipMain() +
-        `<div class=c><b>📋 VIP福利一览</b><p class=m>情报 = 提前知道哪些公司未来会涨跌以及持续多久（途中可能有反弹）。等级越高，能看到的持续时间越长、公司越多。SVIP1 额外有独家新闻（仅SVIP可见）；<b>碎片掉落率 = 30% + VIP×6%，SVIP1 最高 90%</b>。VIP0 只能看到持续约30分钟的新闻。</p><table><tr><th>等级<th>每日钻石<th>情报时长≤<th>公司数<th>碎片率</tr>${DAY.map((x, i) => `<tr class="${i == l ? 'on' : ''}"><td>${vn(i)}<td>${x ? '💎' + f(x) : '—'}<td>${i ? fmt(MAXM[i]) : '35分钟'}<td>${i ? TIPN[i] : '—'}<td>${30 + i * 6}%</tr>`).join('')}</table></div>`
+        `<div class=c><b>📋 VIP福利一览</b><p class=m>情报 = 提前知道哪些公司未来会涨跌以及持续多久（途中可能有反弹）。等级越高，能看到的持续时间越长、公司越多。SVIP1 额外有独家新闻（仅SVIP可见）。VIP0 只能看到持续约30分钟的新闻。</p><table><tr><th>等级<th>每日钻石<th>情报时长≤<th>公司数<th>碎片率<th>合成率<th>开仓/天<th>发消息/3h<th>CEO调价/天</tr>${DAY.map((x, i) => `<tr class="${i == l ? 'on' : ''}"><td>${vn(i)}<td>${x ? '💎' + f(x) : '—'}<td>${i ? fmt(MAXM[i]) : '35分钟'}<td>${i ? TIPN[i] : '—'}<td>${30 + i * 6}%<td>${30 + i * 4}%<td>${100 * 2 ** i}<td>${i + 1}<td>${i + 1}</tr>`).join('')}</table></div>
+    <div class=c><b>🎖️ VIP 所有福利说明</b><p class=m>
+    💎 <b>每日钻石</b>：每 24 小时领一次，等级越高越多（SVIP1 每天 5000）。<br>
+    🔮 <b>未来走势情报</b>：提前看到哪些公司将涨跌、持续多久；等级越高看得越远、家数越多。SVIP1 另有独家新闻。<br>
+    🧩 <b>碎片掉落率</b> = 30% + VIP×6%（SVIP1 最高 90%）。<br>
+    🛠️ <b>碎片合成成功率</b> = 30% + VIP×4%（+ 连续失败保底，每次 +5%，最多 +25%）。<br>
+    ⚡ <b>合约开仓次数</b>：每天 100 × 2^VIP 次，只算开仓，平仓不算（纽约时间 0 点刷新）。<br>
+    📢 <b>发布公司消息</b>：持股 30% 以上；每家公司每 3 小时可发 VIP+1 次。<br>
+    🎛️ <b>CEO 调动股价</b>：持股 51% 以上；每家公司每天 VIP+1 次，每次 ±1%~5%。<br>
+    🏅 <b>聊天室</b>：名字旁显示你的 VIP 徽章。<br>
+    🎖️ <b>VIP 物品</b>：合成后使用，增加 VIP 经验用来升级。</p></div>`
       );
     };
     
@@ -5850,6 +5889,28 @@
       '预计到账 $': 'estimated proceeds $',
       '红色：微光 + 流血🩸；橙色：微光；紫色：微光 + 漂浮；粉色 / 蒂芙尼蓝：发光 + 漂浮；彩虹：渐变流动 + 漂浮；黄色、绿色：纯色。':
         'Red: glow + blood 🩸; Orange: glow; Purple: glow + floaters; Pink / Tiffany: glow + floaters; Rainbow: flowing gradient + floaters; Yellow, Green: plain.',
+      '今日开仓次数（只算开仓，平仓不算）：': 'Open orders today (opens only): ',
+      '今天开仓次数已用完（你是 VIP': 'Daily open limit reached (you are VIP',
+      '，每天最多开仓 ': ', max opens ',
+      ' 次，每升 1 级翻倍；平仓不算次数；纽约时间 0 点刷新': ' per day, doubles per VIP level; closing is free; resets at 0:00 New York time',
+      '一键合成全部（把能合成的都合成，直到碎片不够）': 'Synthesize all (until fragments run out)',
+      一键合成本级: 'Synthesize this tier',
+      一键合成完成: 'Bulk synthesis done',
+      保存简介: 'Save profile',
+      执行调价: 'Apply',
+      拉升: 'Push up',
+      打压: 'Push down',
+      调动股价: 'Move the stock price',
+      编辑公司简介: 'Edit company profile',
+      '以上是 CEO 写的简介': 'Written by the CEO',
+      '持股 30% 以上才能发 · $50,000 一条': 'Needs 30%+ ownership · $50,000 each',
+      调价完成: 'Price adjusted',
+      公司简介已更新: 'Company profile updated',
+      '开仓/天': 'Opens/day',
+      '发消息/3h': 'News/3h',
+      'CEO调价/天': 'CEO moves/day',
+      合成率: 'Synth rate',
+      'VIP 所有福利说明': 'All VIP benefits',
     };
     const ENK = Object.keys(EN).sort((a, b) => b.length - a.length);
     const ENRE = new RegExp(ENK.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
