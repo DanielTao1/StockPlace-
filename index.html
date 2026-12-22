@@ -207,6 +207,9 @@
     .hhd .hin .m { color: #e5e7ebcc; }
     @keyframes hsw { 0%, 55% { left: -50%; } 100% { left: 130%; } }
     body.tz .hhd .hsh, body.tz .hhd .hfl { display: none; }
+    .drn { position: absolute; top: -30px; pointer-events: none; opacity: 0; animation: drn 2s linear infinite; z-index: 0; }
+    @keyframes drn { 0% { transform: translateY(0) rotate(0); opacity: 0; } 12% { opacity: 1; } 100% { transform: translateY(420px) rotate(240deg); opacity: .9; } }
+    .cnt { font-size: 34px; font-weight: 900; color: #22d3ee; text-shadow: 0 0 10px #22d3ee88; }
     .nw { position: relative; display: inline-block; }
     .nf { position: absolute; left: var(--x); bottom: 45%; font-size: var(--s, .65em); font-style: normal; line-height: 1; opacity: 0; pointer-events: none; z-index: 2; animation: nfx var(--t) ease-out var(--d) infinite; }
     @keyframes nfx { 0% { transform: translate3d(0,0,0) scale(.5) rotate(0); opacity: 0; } 18% { opacity: 1; } 100% { transform: translate3d(var(--dx,0), calc(var(--h) * -1), 0) scale(1.15) rotate(28deg); opacity: 0; } }
@@ -456,6 +459,9 @@
     };
     const NAMEMSG = '名字 1-12 个字符，可以用中英文、数字、emoji；不能有空格，也不能有这些符号：< > " \' & ` $ % { } ( ) [ ] ; : / | \\';
     const NFX = {
+      purple: ['🦄', '🦄', '🦄', '✨'],
+      tiffany: ['💎', '💎', '💎', '✨'],
+      pink: ['🎀', '🎀', '🎀', '💖'],
       orange: ['🍊', '🍊', '🍊', '🍊'],
       yellow: ['🍌', '🍌', '🍌'],
       green: ['🌳', '🌳', '🌳'],
@@ -463,6 +469,9 @@
       black: ['💀', '👿', '🌑', '🕷️', '🦇', '☠️', '🔥', '🌑', '👹'],
     };
     const NFS = {
+      purple: [0, 100, 1.5, 0.66],
+      tiffany: [0, 100, 1.5, 0.62],
+      pink: [0, 100, 1.5, 0.66],
       orange: [0, 100, 1.3, 0.62],
       yellow: [0, 100, 1.3, 0.62],
       green: [0, 100, 1.5, 0.66],
@@ -1005,7 +1014,7 @@
         const r = await sb.rpc('bj_state');
         if (r.data && !BJbusy) {
           BJ = r.data;
-          me.cash = r.data.bal;
+          syncBal(r.data);
         }
       }
       if (tab == 'e') await lex();
@@ -1273,6 +1282,8 @@
       claim_income_v2: 'claim',
       claim_gift: 'claim',
       send_gift: 'sell',
+      send_dia: 'sell',
+      admin_send: 'ok',
       friend_add: 'ok',
       rename_me: 'claim',
       buy_name_color: 'buy',
@@ -1368,6 +1379,10 @@
       fAdd = () => rp('friend_add', { p_name: $('fn').value.trim() }, '已发送'),
       fAcc = (n) => (fqForget(n), rp('friend_accept', { p_name: n }, '已同意')),
       fDel = (n) => (fqForget(n), rp('friend_remove', { p_name: n }, '已删除')),
+      sendD = () =>
+        rp('send_dia', { p_to: $('to2').value.trim(), p_amount: Math.floor(+$('am2').value) }, '已转出砖石').then((o) => {
+          if (o && $('am2')) $('am2').value = '';
+        }),
       send = () => rp('send_gift', { p_to: $('to').value.trim(), p_amount: Math.floor(+$('am').value) }, '已寄出，对方需在背包领取'),
       oc = (side) => rp('open_contract', { p_symbol: sel, p_side: side, p_lev: lv, p_margin: cm }, '开仓成功'),
       cc = (id) =>
@@ -1610,6 +1625,7 @@
         out = FL.filter((x) => x.st == 'out');
       return `<div class=c><b>👥 好友</b> <span class=m>只能转金币给好友</span><div class=r><input id=fn placeholder="对方用户名" style="margin:0"><button class=bu style="flex:none;margin:0" onclick=fAdd()>加好友</button></div>${inn.length ? '<p class=m style="margin:8px 0 2px">收到的申请</p>' : ''}${inn.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${nm(x.name, x.color)}</span><button class=bu style="flex:none;margin:0" onclick="fAcc('${esc(x.name)}')">同意</button><button class=off style="flex:none;margin:0" onclick="fDel('${esc(x.name)}')">拒绝</button></div>`).join('')}${fr.length ? '<p class=m style="margin:8px 0 2px">我的好友</p>' : ''}${fr.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${nm(x.name, x.color)}</span><button class=off style="flex:none;margin:0" onclick="fDel('${esc(x.name)}')">删除</button></div>`).join('')}${out.length ? '<p class=m style="margin:8px 0 2px">等待对方同意：' + out.map((x) => esc(x.name)).join('、') + '</p>' : ''}</div>
     <div class=c><b>💸 转金币</b> <span class=m>对方需在背包领取</span><p class=m>只能转给好友 · 24 小时最多转出 $1,000,000 · 新账号注册满 48 小时后才能转账</p><select id=to>${fr.length ? fr.map((x) => `<option>${esc(x.name)}</option>`).join('') : '<option value="">（先添加好友）</option>'}</select><input id=am type=number placeholder="金额"><button onclick=send()>转账</button></div>
+    <div class=c><b>💎 转砖石</b> <span class=m>直接到账</span><p class=m>只能转给好友 · 24 小时最多转出 50 颗 · 新账号注册满 48 小时后才能转账</p><select id=to2>${fr.length ? fr.map((x) => `<option>${esc(x.name)}</option>`).join('') : '<option value="">（先添加好友）</option>'}</select><input id=am2 type=number placeholder="砖石数量（1 – 50）"><button onclick=sendD()>转砖石</button></div>
     <div class="c sc"><table>${
         TX.map((r) => {
           const o = r.from_id == me.id;
@@ -2177,6 +2193,32 @@
     <div class=c>${nx ? `<p class=m style="text-align:center;margin:0">👆 点上面发光的第 <b>${nx}</b> 天格子领取　+$${f(rw2[0])}${rw2[1] ? '　+💎' + rw2[1] : ''}</p>` : `<p class=m style="text-align:center;margin:0">✅ 今天已签到 · 下次签到还有 ${ckLeft()}</p>`}</div>`;
     };
     /* ---------- 🎰 赌场：21点 ---------- */
+    let CUR = 'g'; // 赌场下注币种：g 金币 / d 砖石
+    const balOf = (c) => (c == 'd' ? (+me.diamonds || 0) + (+me.dia_frac || 0) : +me.cash);
+    const mo = (n, c) => ((c || CUR) == 'd' ? '💎' + (+n).toLocaleString('zh', { maximumFractionDigits: 2 }) : '$' + f(n));
+    const cMin = () => (CUR == 'd' ? 1 : 100),
+      cMax = () => (CUR == 'd' ? 100 : 1e8),
+      cSMax = () => (CUR == 'd' ? 5 : 1e5);
+    const cChips = () => (CUR == 'd' ? [1, 5, 10, 25, 50, 100] : [100, 1000, 10000, 100000, 1000000, 10000000, 100000000]);
+    const cSChips = () => (CUR == 'd' ? [1, 2, 5] : [100, 1000, 10000, 100000]);
+    const syncBal = (B) => {
+      if (!B || B.cash == null) return;
+      me.cash = B.cash;
+      me.diamonds = Math.floor(B.dia + 1e-9);
+      me.dia_frac = B.dia - Math.floor(B.dia + 1e-9);
+    };
+    function setCur(c) {
+      if (CUR == c || BACplay || (BJ && (BJ.phase == 'play' || BJ.phase == 'insurance')) || Date.now() < BJlock) return;
+      CUR = c;
+      BJbet = c == 'd' ? 10 : 1000;
+      BJsc = c == 'd' ? 1 : 1000;
+      BJs = { lucky: 0, p213: 0, pp: 0 };
+      BACb = {};
+      BACchip = c == 'd' ? 1 : 1000;
+      R(true);
+    }
+    const curBar = () =>
+      `<div class=r style="margin-top:6px"><button class="${CUR == 'g' ? 'on' : 'off'}" onclick="setCur('g')">💵 用金币</button><button class="${CUR == 'd' ? 'on' : 'off'}" onclick="setCur('d')">💎 用砖石</button></div>`;
     let BJ = null,
       BJbusy = false,
       BJbet = 1000,
@@ -2277,7 +2319,7 @@
         sfx('buy');
         const fin = () => {
           BJnew = new Map();
-          me.cash = BJ.bal;
+          syncBal(BJ);
           if (BJ.phase == 'done') sfx(BJ.net > 0 ? 'claim' : BJ.net < 0 ? 'sell' : 'ok');
           R(true);
           ld('mid');
@@ -2295,14 +2337,15 @@
     const bjDeal = () => {
       if (Date.now() < BJlock) return msg('发牌中，请稍等…');
       BJbet = Math.floor(BJbet);
-      if (!(BJbet >= 100 && BJbet <= 1e8)) return msg('下注范围 100 – 100,000,000 金币');
+      if (!(BJbet >= cMin() && BJbet <= cMax())) return msg(CUR == 'd' ? '砖石下注范围 1 – 100 颗' : '下注范围 100 – 100,000,000 金币');
       const sd = {};
       for (const k in BJs) if (BJs[k] > 0) sd[k] = BJs[k];
-      if (+me.cash < BJbet + bjSideTot()) return msg('金币不足（主注 + 边注）');
+      if (balOf(CUR) < BJbet + bjSideTot()) return msg((CUR == 'd' ? '砖石' : '金币') + '不足（主注 + 边注）');
+      sd.cur = CUR;
       bjDo('bj_deal', { p_bet: BJbet, p_side: sd });
     };
     const bjSAdd = (k) => {
-      BJs[k] = Math.min(1e5, BJs[k] + BJsc);
+      BJs[k] = Math.min(cSMax(), BJs[k] + BJsc);
       R(true);
     };
     const bjSClr = (k) => {
@@ -2328,7 +2371,7 @@
       bjDo('bj_play', { p_act: a });
     };
     const bjBet = (n) => {
-      BJbet = Math.max(100, Math.min(1e8, Math.floor(n)));
+      BJbet = Math.max(cMin(), Math.min(cMax(), Math.floor(n)));
       R(true);
     };
     const chipL = (n) => (n >= 1e6 ? n / 1e6 + 'M' : n >= 1e3 ? n / 1e3 + 'K' : n);
@@ -2336,7 +2379,8 @@
       const lk = Date.now() < BJlock,
         B = BJ || { phase: 'none', bal: me.cash },
         ph = B.phase,
-        bal = +me.cash,
+        rc = (ph && ph != 'none' && B.wc) || 'g',
+        bal = balOf(ph == 'play' || ph == 'insurance' ? rc : CUR),
         hs = B.hands || [],
         dl = B.dealer || [],
         done = ph == 'done',
@@ -2350,7 +2394,7 @@
           const t = bjt(h.c),
             act = play && ph == 'play' && i == B.cur && !h.done && !lk,
             rs = h.res && !lk ? BJR[h.res] : null;
-          return `<div class="bjr ${act ? 'bja' : ''}"><div class=m>${hs.length > 1 ? '第 ' + (i + 1) + ' 手 · ' : '你 · '}下注 $${f(h.bet)}${act ? ' ← 当前' : ''} · <b style="color:#fff">${lk ? '…' : t[0] + (t[1] && t[0] < 21 ? ' 软' : '') + (t[0] > 21 ? ' 爆牌' : '')}</b></div><div class=pks>${h.c.map((c, j) => pk(c, 'h' + i + 'c' + j)).join('')}</div>${rs ? `<div class="${rs[1]}" style="font-weight:700;margin-top:4px">${rs[0]}　${h.pay - h.bet >= 0 ? '+' : ''}${f(h.pay - h.bet)}</div>` : ''}</div>`;
+          return `<div class="bjr ${act ? 'bja' : ''}"><div class=m>${hs.length > 1 ? '第 ' + (i + 1) + ' 手 · ' : '你 · '}下注 ${mo(h.bet, rc)}${act ? ' ← 当前' : ''} · <b style="color:#fff">${lk ? '…' : t[0] + (t[1] && t[0] < 21 ? ' 软' : '') + (t[0] > 21 ? ' 爆牌' : '')}</b></div><div class=pks>${h.c.map((c, j) => pk(c, 'h' + i + 'c' + j)).join('')}</div>${rs ? `<div class="${rs[1]}" style="font-weight:700;margin-top:4px">${rs[0]}　${h.pay - h.bet >= 0 ? '+' : ''}${f(h.pay - h.bet)}</div>` : ''}</div>`;
         })
         .join('');
       let ctl = '';
@@ -2358,25 +2402,39 @@
         ctl = '<p class=m style="text-align:center;font-size:15px;margin:10px 0">🃏 发牌中…</p>';
       } else if (ph == 'insurance') {
         const ic = hs[0].bet / 2;
-        ctl = `<p class=m style="color:#fff">庄家亮牌是 A。要买保险吗？保险 $${f(ic)}，庄家若是 Blackjack 赔 2:1（你的本金不亏）。</p><div class=r><button class=bu ${bal < ic ? 'disabled' : ''} onclick="bjAct('insure')">买保险 $${f(ic)}</button><button class=off onclick="bjAct('noinsure')">不买</button></div>`;
+        ctl = `<p class=m style="color:#fff">庄家亮牌是 A。要买保险吗？保险 ${mo(ic, rc)}，庄家若是 Blackjack 赔 2:1（你的本金不亏）。</p><div class=r><button class=bu ${bal < ic ? 'disabled' : ''} onclick="bjAct('insure')">买保险 ${mo(ic, rc)}</button><button class=off onclick="bjAct('noinsure')">不买</button></div>`;
       } else if (ph == 'play') {
         ctl = `<div class=bjb>${B.actions.map((a) => `<button class="${BJA[a][1]}" onclick="bjAct('${a}')">${BJA[a][0]}</button>`).join('')}</div>`;
       } else {
         const last =
           done && !lk
-            ? `<div class="bjres ${B.net > 0 ? 'u' : B.net < 0 ? 'd' : ''}">本局 ${B.net > 0 ? '赢 +' : B.net < 0 ? '输 -' : '持平 '}$${f(Math.abs(B.net))}</div>`
+            ? `<div class="bjres ${B.net > 0 ? 'u' : B.net < 0 ? 'd' : ''}">本局 ${B.net > 0 ? '赢 +' : B.net < 0 ? '输 -' : '持平 '}${mo(Math.abs(B.net), rc)}</div>`
             : '';
-        const sp = `<details ${bjSideTot() ? 'open' : ''}><summary><b>🎲 边注 Side Bets</b> <span class=m>（可选 · 每个最多 $100,000${bjSideTot() ? ' · 共 $' + f(bjSideTot()) : ''}）</span></summary><div class=r style="margin:6px 0;flex-wrap:wrap">${[100, 1000, 10000, 100000].map((n) => `<button class="${BJsc == n ? 'on' : 'off'}" style="padding:6px 4px;margin:2px;flex:1 0 20%" onclick="bjSChip(${n})">${chipL(n)}</button>`).join('')}</div><input type=number placeholder="自定义边注筹码（100 – 100,000）" oninput="BJsc=Math.max(1,Math.min(1e5,Math.floor(+this.value||0)))" style="margin:4px 0">${BJSD.map(([k, n, d]) => `<div class=c style="margin:4px 0;padding:8px"><div class=r><b style="flex:1">${n}</b><span class="${BJs[k] ? 'u' : 'm'}" style="flex:none">${BJs[k] ? '$' + f(BJs[k]) : '未下注'}</span></div><p class=m style="margin:4px 0;font-size:12px">${d}</p><div class=r><button class=bu style="margin:0" onclick="bjSAdd('${k}')" ${BJs[k] >= 1e5 ? 'disabled' : ''}>＋ $${f(BJsc)}</button><button class=off style="margin:0;flex:none" onclick="bjSClr('${k}')">清除</button></div></div>`).join('')}${bjSideTot() ? `<button class=off style="width:100%" onclick="bjSClr()">清除全部边注</button>` : ''}</details>`;
+        const sp = `<details ${bjSideTot() ? 'open' : ''}><summary><b>🎲 边注 Side Bets</b> <span class=m>（可选 · 每个最多 ${mo(cSMax(), CUR)}${bjSideTot() ? ' · 共 ' + mo(bjSideTot(), CUR) : ''}）</span></summary><div class=r style="margin:6px 0;flex-wrap:wrap">${cSChips()
+          .map(
+            (n) =>
+              `<button class="${BJsc == n ? 'on' : 'off'}" style="padding:6px 4px;margin:2px;flex:1 0 20%" onclick="bjSChip(${n})">${chipL(n)}</button>`,
+          )
+          .join(
+            '',
+          )}</div><input type=number placeholder="自定义边注筹码（${CUR == 'd' ? '1 – 5' : '100 – 100,000'}）" oninput="BJsc=Math.max(1,Math.min(cSMax(),Math.floor(+this.value||0)))" style="margin:4px 0">${BJSD.map(([k, n, d]) => `<div class=c style="margin:4px 0;padding:8px"><div class=r><b style="flex:1">${n}</b><span class="${BJs[k] ? 'u' : 'm'}" style="flex:none">${BJs[k] ? mo(BJs[k], CUR) : '未下注'}</span></div><p class=m style="margin:4px 0;font-size:12px">${d}</p><div class=r><button class=bu style="margin:0" onclick="bjSAdd('${k}')" ${BJs[k] >= cSMax() ? 'disabled' : ''}>＋ ${mo(BJsc, CUR)}</button><button class=off style="margin:0;flex:none" onclick="bjSClr('${k}')">清除</button></div></div>`).join('')}${bjSideTot() ? `<button class=off style="width:100%" onclick="bjSClr()">清除全部边注</button>` : ''}</details>`;
         ctl =
           last +
           sp +
-          `<div class=r style="margin:6px 0;flex-wrap:wrap">${[100, 1000, 10000, 100000, 1000000, 10000000, 100000000].map((n) => `<button class="${BJbet == n ? 'on' : 'off'}" style="padding:7px 4px;margin:2px;flex:1 0 20%" onclick="bjBet(${n})">${chipL(n)}</button>`).join('')}<button class=off style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${Math.floor(bal / 4)})">¼ 资金</button><button class=off style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${Math.floor(bal / 2)})">½ 资金</button><button class=off style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${Math.floor(bal)})">全部</button></div><input id=bjin type=number placeholder="自定义下注（100 – 100,000,000）" value="${BJbet}" oninput="BJbet=Math.floor(+this.value)"><button class="bu wide" style="font-size:17px" onclick="bjDeal()" ${bal < 100 ? 'disabled' : ''}>🃏 ${done ? '再来一局' : '发牌'}　$${f(BJbet)}${bjSideTot() ? ' + 边注 $' + f(bjSideTot()) : ''}</button>`;
+          `<div class=r style="margin:6px 0;flex-wrap:wrap">${cChips()
+            .map(
+              (n) =>
+                `<button class="${BJbet == n ? 'on' : 'off'}" style="padding:7px 4px;margin:2px;flex:1 0 20%" onclick="bjBet(${n})">${chipL(n)}</button>`,
+            )
+            .join(
+              '',
+            )}<button class=off style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${Math.floor(bal / 4)})">¼ 资金</button><button class=off style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${Math.floor(bal / 2)})">½ 资金</button><button class=off style="padding:7px 4px;margin:2px;flex:1 0 28%" onclick="bjBet(${Math.floor(bal)})">全部</button></div><input id=bjin type=number placeholder="自定义下注（${CUR == 'd' ? '1 – 100 颗' : '100 – 100,000,000'}）" value="${BJbet}" oninput="BJbet=Math.floor(+this.value)"><button class="bu wide" style="font-size:17px" onclick="bjDeal()" ${bal < cMin() ? 'disabled' : ''}>🃏 ${done ? '再来一局' : '发牌'}　${mo(BJbet, CUR)}${bjSideTot() ? ' + 边注 ' + mo(bjSideTot(), CUR) : ''}</button>`;
       }
       const sideRes =
         !lk && B.side && B.side.items
-          ? `<div class=c><b>🎲 边注结果</b>${B.side.items.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${(BJSD.find((d) => d[0] == x.k) || [0, x.k])[1]} · $${f(x.bet)}</span><b class="${x.mult > 0 ? 'u' : 'd'}" style="flex:none">${x.label}　${x.mult > 0 ? '+' + f(x.bet * x.mult) : '-' + f(x.bet)}</b></div>`).join('')}</div>`
+          ? `<div class=c><b>🎲 边注结果</b>${B.side.items.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${(BJSD.find((d) => d[0] == x.k) || [0, x.k])[1]} · ${mo(x.bet, rc)}</span><b class="${x.mult > 0 ? 'u' : 'd'}" style="flex:none">${x.label}　${x.mult > 0 ? '+' + f(x.bet * x.mult) : '-' + f(x.bet)}</b></div>`).join('')}</div>`
           : '';
-      return `<div class=c><b>🎰 赌场 · 21点 Blackjack</b><br><span class=m>用金币下注 · 余额 $${f(bal)} · 已玩 ${f(B.rounds || 0)} 局 · 累计 <span class="${(B.net_total || 0) >= 0 ? 'u' : 'd'}">${(B.net_total || 0) >= 0 ? '+' : ''}${f(B.net_total || 0)}</span></span></div>
+      return `<div class=c><b>🎰 赌场 · 21点 Blackjack</b><br><span class=m>余额 $${f(me.cash)} · 💎${f(balOf('d'), 2)} · 已玩 ${f(B.rounds || 0)} 局 · 累计 <span class="${(B.net_total || 0) >= 0 ? 'u' : 'd'}">${(B.net_total || 0) >= 0 ? '+' : ''}${f(B.net_total || 0)}</span></span></div>
     <div class=felt>${dealerH}${hands}</div>${sideRes}<div class=c>${ctl}</div>
     <div class=c><details><summary><b>📖 规则（和赌场一样）</b></summary><div class=m style="line-height:1.7;margin-top:6px">
     • <b>6 副牌</b>，发到约 75% 洗牌。目标：点数比庄家大但不超过 21。A=1 或 11，J/Q/K=10。<br>
@@ -2390,7 +2448,7 @@
     　🍀 <b>幸运女士</b>：首两张牌合计 20 点赔 4:1；同花 20 点 9:1；同点同花 20 点 19:1；<b>两张红桃Q 赔 200:1</b>；两张红桃Q 且庄家是 Blackjack 赔 <b>1000:1</b>。<br>
     　🃏 <b>21+3</b>：你的两张牌加庄家明牌组成三张牌：同花 5:1；顺子 10:1（A 可当高或低，K-A-2 不算）；三条 30:1；同花顺 40:1；同花三条 100:1。<br>
     　👯 <b>完美对子</b>：你的前两张牌是对子：混色 5:1；同色不同花 12:1；同花同点 25:1。<br>
-    • 🍀 <b>胜率加成</b>：基础：赢 59% · 平 9% · 输 32%，VIP 每升一级赢 +1%（输 -1%）。<br>• 主注下注 $100 – $100,000,000。游戏币是虚拟的，仅供娱乐。</div></details></div>`;
+    • 🍀 <b>胜率加成</b>：基础：赢 59% · 平 9% · 输 32%，VIP 每升一级赢 +1%（输 -1%）。<br>• 主注下注 $100 – $100,000,000。💎 砖石模式：主注 1 – 100 颗，每个边注 1 – 5 颗。游戏币是虚拟的，仅供娱乐。</div></details></div>`;
     };
     /* ---------- 🌙☀️ 百家乐 ---------- */
     let BAC = null,
@@ -2416,7 +2474,7 @@
     ];
     const bacTot = () => Object.values(BACb).reduce((a, b) => a + b, 0);
     const bacAdd = (k) => {
-      BACb[k] = Math.min(['player', 'banker', 'tie'].includes(k) ? 1e8 : 1e5, (BACb[k] || 0) + BACchip);
+      BACb[k] = Math.min(['player', 'banker', 'tie'].includes(k) ? cMax() : cSMax(), (BACb[k] || 0) + BACchip);
       R(true);
     };
     const bacClr = () => {
@@ -2429,6 +2487,7 @@
     };
     const bacRep = () => {
       if (BAC && BAC.last) {
+        CUR = BAC.last.cur || 'g';
         BACb = { ...BAC.last.bets };
         Object.keys(BACb).forEach((k) => {
           if (!BACb[k]) delete BACb[k];
@@ -2447,7 +2506,7 @@
       BACplay = false;
       BACrv = null;
       BACold = null;
-      me.cash = BAC.bal;
+      syncBal(BAC);
       const l = BAC.last;
       sfx(l.net > 0 ? 'claim' : l.net < 0 ? 'sell' : 'ok');
       R(true);
@@ -2495,7 +2554,7 @@
       BACbusy = true;
       try {
         BACold = BAC;
-        const r = await sb.rpc('bac_deal', { p_bets: BACb });
+        const r = await sb.rpc('bac_deal', { p_bets: { ...BACb, cur: CUR } });
         if (r.error) {
           sfx('err');
           msg(er(r.error));
@@ -2541,7 +2600,7 @@
         o = [];
       const add = (k, nm, v) => {
         const b = l.bets[k] || 0;
-        if (b) o.push(`<tr><td>${nm}<td>$${f(b)}<td class="${v > 0 ? 'u' : v < 0 ? 'd' : ''}">${v > 0 ? '+' : ''}${f(v)}</tr>`);
+        if (b) o.push(`<tr><td>${nm}<td>${mo(b, l.cur || 'g')}<td class="${v > 0 ? 'u' : v < 0 ? 'd' : ''}">${v > 0 ? '+' : ''}${f(v)}</tr>`);
       };
       const b = l.bets;
       add('player', '闲 Player', w == 'P' ? b.player : w == 'T' ? 0 : -b.player);
@@ -2556,7 +2615,7 @@
     V.bac = () => {
       const B = (BACplay ? BACold : BAC) || { bal: me.cash, hist: '', rounds: 0, net_total: 0 },
         l = BACplay ? BAC.last : B.last,
-        bal = +me.cash,
+        bal = balOf(CUR),
         tot = bacTot();
       const WN = { P: ['闲家赢', '#60a5fa'], B: ['庄家赢', '#f87171'], T: ['和局', '#4ade80'] };
       const felt = l
@@ -2564,10 +2623,10 @@
     <div class=bjr><div class=m>闲 Player <b style="color:#fff;font-size:18px">${BACplay ? bacT(l.p, 'p') : l.pt}</b>${!BACplay && l.pp ? ' · 闲对' : ''}</div><div class=pks>${bacCards(l.p, 'p')}</div></div>
     <div class=bjr><div class=m>庄 Banker <b style="color:#fff;font-size:18px">${BACplay ? bacT(l.b, 'b') : l.bt}</b>${!BACplay && l.bp ? ' · 庄对' : ''}</div><div class=pks>${bacCards(l.b, 'b')}</div></div>
     ${BACplay ? `<div class=bjres style="color:#fde047;font-size:16px">${BACtx}</div><button class="off wide" style="margin:4px 0 8px" onclick=bacFin()>⏩ 跳过动画</button>` : `<div class=bjres style="color:${WN[l.win][1]}">${WN[l.win][0]}${l.moon ? ' 🌙月亮！' : ''}${l.sun ? ' ☀️太阳！' : ''}</div>`}</div>
-    ${BACplay ? '' : `<div class=c><b class="${l.net > 0 ? 'u' : l.net < 0 ? 'd' : ''}">本局 ${l.net > 0 ? '赢 +' : l.net < 0 ? '输 -' : '持平 '}$${f(Math.abs(l.net))}</b>${bacRes(l)}</div>`}`
+    ${BACplay ? '' : `<div class=c><b class="${l.net > 0 ? 'u' : l.net < 0 ? 'd' : ''}">本局 ${l.net > 0 ? '赢 +' : l.net < 0 ? '输 -' : '持平 '}${mo(Math.abs(l.net), l.cur || 'g')}</b>${bacRes(l)}</div>`}`
         : '<div class=felt><div class=bjr style="text-align:center;opacity:.85">🌙 请下注，点下面的区域 ☀️</div></div>';
       const area = (a) =>
-        `<button class="${BACb[a[0]] ? 'on' : 'off'}" style="margin:0;padding:10px 2px;line-height:1.25" onclick="bacAdd('${a[0]}')">${a[1]}<br><span class=m>${a[2]}</span><br><b>${BACb[a[0]] ? '$' + f(BACb[a[0]]) : '&nbsp;'}</b></button>`;
+        `<button class="${BACb[a[0]] ? 'on' : 'off'}" style="margin:0;padding:10px 2px;line-height:1.25" onclick="bacAdd('${a[0]}')">${a[1]}<br><span class=m>${a[2]}</span><br><b>${BACb[a[0]] ? mo(BACb[a[0]], CUR) : '&nbsp;'}</b></button>`;
       const hist = (B.hist || '').split('');
       const cols = [];
       for (let i = 0; i < hist.length; i += 6) cols.push(hist.slice(i, i + 6));
@@ -2581,14 +2640,21 @@
             )
             .join('')}</div>`
         : '<p class=m>暂无记录</p>';
-      return `<div class=c><b>🌙 赌场 · 百家乐 Baccarat ☀️</b><br><span class=m>余额 $${f(bal)} · 已玩 ${f(B.rounds)} 局 · 累计 <span class="${B.net_total >= 0 ? 'u' : 'd'}">${B.net_total >= 0 ? '+' : ''}${f(B.net_total)}</span></span></div>
+      return `<div class=c><b>🌙 赌场 · 百家乐 Baccarat ☀️</b><br><span class=m>余额 $${f(me.cash)} · 💎${f(balOf('d'), 2)} · 已玩 ${f(B.rounds)} 局 · 累计 <span class="${B.net_total >= 0 ? 'u' : 'd'}">${B.net_total >= 0 ? '+' : ''}${f(B.net_total)}</span></span></div>
     ${felt}
-    <div class=c><b>下注</b> <span class=m>先选筹码，再点区域加注（闲 / 庄 / 和 每项最多 $100,000,000；其他边注每项最多 $100,000）</span>
-    <div class=r style="margin:6px 0;flex-wrap:wrap">${[100, 1000, 10000, 100000, 1000000, 10000000, 100000000].map((n) => `<button class="${BACchip == n ? 'on' : 'off'}" style="padding:7px 4px;margin:2px;flex:1 0 20%" onclick="bacChip(${n})">${chipL(n)}</button>`).join('')}</div><input type=number placeholder="自定义筹码金额（点区域就加这么多）" oninput="BACchip=Math.max(1,Math.floor(+this.value||0))" style="margin:4px 0">
+    <div class=c><b>下注</b> <span class=m>先选筹码，再点区域加注（闲 / 庄 / 和 每项最多 ${mo(cMax(), CUR)}；其他边注每项最多 ${mo(cSMax(), CUR)}）</span>
+    <div class=r style="margin:6px 0;flex-wrap:wrap">${cChips()
+        .map(
+          (n) =>
+            `<button class="${BACchip == n ? 'on' : 'off'}" style="padding:7px 4px;margin:2px;flex:1 0 20%" onclick="bacChip(${n})">${chipL(n)}</button>`,
+        )
+        .join(
+          '',
+        )}</div><input type=number placeholder="自定义筹码金额（点区域就加这么多）" oninput="BACchip=Math.max(1,Math.floor(+this.value||0))" style="margin:4px 0">
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${BAK.slice(0, 3).map(area).join('')}</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px">${BAK.slice(3).map(area).join('')}</div>
     <div class=r style="margin-top:8px"><button class=off onclick=bacClr()>清除</button><button class=off onclick=bacRep() ${l ? '' : 'disabled'}>重复上局</button></div>
-    <button class="bu wide" style="font-size:17px" onclick=bacDeal() ${BACplay || tot > bal || !tot ? 'disabled' : ''}>🎴 发牌　总下注 $${f(tot)}</button></div>
+    <button class="bu wide" style="font-size:17px" onclick=bacDeal() ${BACplay || tot > bal || !tot ? 'disabled' : ''}>🎴 发牌　总下注 ${mo(tot, CUR)}</button></div>
     <div class=c><b>📊 路单</b> <span class=m>🔵闲 🔴庄 🟢和（最近 ${hist.length} 局）</span>${plate}</div>
     <div class=c><details><summary><b>📖 规则</b></summary><div class=m style="line-height:1.7;margin-top:6px">
     • <b>8 副牌</b>。点数：A=1，2-9 为面值，10/J/Q/K=0，只算个位数（如 7+8=15 → 5 点）。比谁更接近 9。<br>
@@ -2601,7 +2667,7 @@
     • 其他情况押月亮/太阳都输。每项下注：闲 / 庄 / 和 $100 – $100,000,000，其他边注 $100 – $100,000。<br>🍀 胜率加成：押闲 / 庄（取下注较大的一边）基础：赢 59% · 平 9% · 输 32%，VIP 每升一级赢 +1%（输 -1%）。金币是虚拟的，仅供娱乐。</div></details></div>`;
     };
     V.z = () =>
-      `<div class=c><div class=r><button class="${CG == 'bj' ? 'on' : ''}" onclick="bacSw('bj')">🃏 21点</button><button class="${CG == 'bac' ? 'on' : ''}" onclick="bacSw('bac')">🌙 百家乐 ☀️</button></div></div>` +
+      `<div class=c><div class=r><button class="${CG == 'bj' ? 'on' : ''}" onclick="bacSw('bj')">🃏 21点</button><button class="${CG == 'bac' ? 'on' : ''}" onclick="bacSw('bac')">🌙 百家乐 ☀️</button></div>${curBar()}</div>` +
       (CG == 'bac' ? V.bac() : V.bj());
     /* ---------- 标签红点：🔴 有东西可领/可做；🟢（小）全部领完 ---------- */
     const dR = '🔴',
@@ -3268,9 +3334,9 @@
       orange: ['#ff9800', ['🍊', '🍊', '🍊'], 0.9],
       yellow: ['#ffd600', ['🍌', '🍌'], 0.45],
       green: ['#22c55e', ['🌳', '🌳'], 0.45],
-      purple: ['#a855f7', ['✦', '✧'], 0.6],
-      pink: ['#ff6ec7', ['♥', '♥', '♥'], 0.7],
-      tiffany: ['#0abab5', ['◆', '❖'], 0.8],
+      purple: ['#a855f7', ['🦄', '🦄'], 0.6],
+      pink: ['#ff6ec7', ['🎀', '🎀', '🎀'], 0.7],
+      tiffany: ['#0abab5', ['💎', '💎'], 0.8],
       rainbow: ['#ff2bd6', ['牛', '哥', '✨', '🌈', '⭐'], 1.1],
       black: ['#7c3aed', ['💀', '🦇', '🔥', '👿'], 1.2],
     };
@@ -4384,6 +4450,52 @@
       ADM = r.data === true;
       if (ADM) R(true);
     };
+    const admSend = () =>
+      rp(
+        'admin_send',
+        { p_to: ($('ap').value || '').trim(), p_cash: Math.floor(+$('ac').value || 0), p_dia: Math.floor(+$('ad').value || 0) },
+        '已发放',
+      ).then((o) => {
+        if (o) {
+          ['ac', 'ad'].forEach((i) => ($(i).value = ''));
+        }
+      });
+    async function admBox() {
+      modal(
+        `<div class=sheet style="max-width:400px;text-align:center;overflow:hidden"><div class="gshake" style="display:inline-block">${giftBox(140)}</div><h3>开启中…</h3><p class=m>好运来 🍀</p></div>`,
+      );
+      sfx('ok');
+      const t0 = Date.now(),
+        r = await sb.rpc('admin_box_open');
+      if (r.error) {
+        modalX();
+        sfx('err');
+        return msg(er(r.error));
+      }
+      await new Promise((ok) => setTimeout(ok, Math.max(0, 2300 - (Date.now() - t0))));
+      await ld(true);
+      const d = r.data,
+        big = d.big;
+      let rain = '';
+      for (let i = 0; i < 26; i++)
+        rain += `<span class=drn style="left:${(i * 37 + 5) % 96}%;animation-delay:${((i * 0.13) % 1.6).toFixed(2)}s;animation-duration:${(1.6 + (i % 5) * 0.25).toFixed(2)}s;font-size:${18 + ((i * 7) % 16)}px">💎</span>`;
+      sfx('claim');
+      modal(
+        `<div class=sheet style="max-width:400px;text-align:center;position:relative;overflow:hidden;border-top:6px solid ${big ? '#22d3ee' : '#a78bfa'}">${rain}<div class=tickfx style="position:relative">${giftBox(130, 1)}</div><h3 style="position:relative;color:${big ? '#22d3ee' : '#a78bfa'}">${big ? '🌟 大奖！' : '🎉 开启成功'}</h3><p class=big style="position:relative"><span class=cnt id=admN>💎 0</span></p><p class=m style="position:relative">已到账，现在共有 💎${f(d.diamonds)}</p><button class=wide style="position:relative" onclick="modalX()">收下</button></div>`,
+      );
+      const t1 = Date.now(),
+        el = $('admN'),
+        tgt = +d.dia;
+      const tk = () => {
+        const k = Math.min(1, (Date.now() - t1) / 1400),
+          e = 1 - Math.pow(1 - k, 3);
+        if (!el.isConnected) return;
+        el.textContent = '💎 ' + f(Math.round(tgt * e));
+        if (k < 1) requestAnimationFrame(tk);
+      };
+      tk();
+      R(true);
+    }
     const admWipe = () => {
       if (
         !confirm(
@@ -4398,7 +4510,11 @@
       `<div class=c><b>🌐 语言</b><div class=r><button class="${LANG == 'zh' ? 'on' : 'off'}" onclick="setLang('zh')">中文</button><button class="${LANG == 'en' ? 'on' : 'off'}" onclick="setLang('en')">English</button></div></div>${resetCard()}<div class=c><b>🔊 音效</b> <span class=m>买入/卖出/兑换/奖励/新闻/爆仓/自动单</span><div class=r><button class="${sfxOn ? 'on' : 'off'}" onclick=tgS()>${sfxOn ? '音效：开' : '音效：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${vol}" oninput="vol=+this.value;LS.s('vol',vol)" style="padding:0"><div class=r><button class=off onclick="sfx('buy',1)">买入</button><button class=off onclick="sfx('sell',1)">卖出</button><button class=off onclick="sfx('ex',1)">兑换</button><button class=off onclick="sfx('claim',1)">奖励</button><button class=off onclick="sfx('drop',1)">碎片</button></div></div>
     <div class=c><b>🎵 背景音乐</b><div class=r><button class="${musOn ? 'on' : 'off'}" onclick=tgM()>${musOn ? '音乐：开' : '音乐：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${mvol}" oninput="mvol=+this.value;LS.s('mvol',mvol);AU.volume=mvol;if(GEN)GEN.mg.gain.value=.35*mvol" style="padding:0"><div class=r><button class="${msrc == 'gen' ? 'on' : 'off'}" onclick="smu('gen')">内置轻音乐</button><button class="${msrc == 'file' ? 'on' : 'off'}" onclick="smu('file')">我的音乐</button></div><p class=m>当前：${msrc == 'file' && mfile ? mfile.name : '内置轻音乐'}</p><label style="display:block;text-align:center;padding:9px 12px;border-radius:8px;background:var(--ac);color:#fff;font-weight:600;margin:4px 0">📁 上传我的音乐（mp3/m4a/wav/flac，≤300MB）<input id=mf type=file accept="audio/*,.mp3,.m4a,.wav,.flac,.aac,.ogg" onchange="upM(this)" style="display:none"></label><p class=m>上传的音乐只保存在这台设备的浏览器里，不会上传到服务器；换设备需重新上传。</p></div>` +
       (ADM
-        ? `<div class=c style="border:1px solid #f0434388"><b>🛠️ 管理员</b><p class=m>只有你自己能看到这个按钮。</p><button class="bu wide" onclick=admWipe()>🗑️ 清空所有数据</button></div>`
+        ? `<div class=c style="border:1px solid #f0434388"><b>🛠️ 管理员</b><p class=m>只有管理员能看到这里。</p>
+    <div class=r style="align-items:center;margin:8px 0"><div style="flex:none">${giftBox(56)}</div><div style="flex:1"><b>🎁 管理员礼包</b><br><span class=m>99% 开出 💎100,000（可反复开启）</span></div><button class=bu style="flex:none" onclick=admBox()>开启</button></div>
+    <b>💸 无上限发放</b><p class=m>可以发给任何玩家，不扣自己的，不受每日上限限制。</p>
+    <input id=ap placeholder="对方用户名"><div class=r><input id=ac type=number placeholder="金币" style="margin:0"><input id=ad type=number placeholder="砖石 💎" style="margin:0"></div><button class="bu wide" onclick=admSend()>发放</button>
+    <button class="bu wide" style="margin-top:14px;background:#7f1d1d" onclick=admWipe()>🗑️ 清空所有数据</button></div>`
         : '');
     
     /* VIP 页：每日福利 + 等级/物品 + 福利一览 */
