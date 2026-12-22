@@ -934,6 +934,7 @@
         lah(),
         lfr(),
         ldv(),
+        lag(),
       ];
       if (!CAT.length || due('cat', 300000, full)) {
         jobs.push(
@@ -1623,15 +1624,18 @@
       const fr = FL.filter((x) => x.st == 'friend'),
         inn = FL.filter((x) => x.st == 'in'),
         out = FL.filter((x) => x.st == 'out');
-      return `<div class=c><b>👥 好友</b> <span class=m>只能转金币给好友</span><div class=r><input id=fn placeholder="对方用户名" style="margin:0"><button class=bu style="flex:none;margin:0" onclick=fAdd()>加好友</button></div>${inn.length ? '<p class=m style="margin:8px 0 2px">收到的申请</p>' : ''}${inn.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${nm(x.name, x.color)}</span><button class=bu style="flex:none;margin:0" onclick="fAcc('${esc(x.name)}')">同意</button><button class=off style="flex:none;margin:0" onclick="fDel('${esc(x.name)}')">拒绝</button></div>`).join('')}${fr.length ? '<p class=m style="margin:8px 0 2px">我的好友</p>' : ''}${fr.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${nm(x.name, x.color)}</span><button class=off style="flex:none;margin:0" onclick="fDel('${esc(x.name)}')">删除</button></div>`).join('')}${out.length ? '<p class=m style="margin:8px 0 2px">等待对方同意：' + out.map((x) => esc(x.name)).join('、') + '</p>' : ''}</div>
+      return (
+        agCard() +
+        `<div class=c><b>👥 好友</b> <span class=m>只能转金币给好友</span><div class=r><input id=fn placeholder="对方用户名" style="margin:0"><button class=bu style="flex:none;margin:0" onclick=fAdd()>加好友</button></div>${inn.length ? '<p class=m style="margin:8px 0 2px">收到的申请</p>' : ''}${inn.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${nm(x.name, x.color)}</span><button class=bu style="flex:none;margin:0" onclick="fAcc('${esc(x.name)}')">同意</button><button class=off style="flex:none;margin:0" onclick="fDel('${esc(x.name)}')">拒绝</button></div>`).join('')}${fr.length ? '<p class=m style="margin:8px 0 2px">我的好友</p>' : ''}${fr.map((x) => `<div class=r style="padding:3px 0"><span style="flex:1">${nm(x.name, x.color)}</span><button class=off style="flex:none;margin:0" onclick="fDel('${esc(x.name)}')">删除</button></div>`).join('')}${out.length ? '<p class=m style="margin:8px 0 2px">等待对方同意：' + out.map((x) => esc(x.name)).join('、') + '</p>' : ''}</div>
     <div class=c><b>💸 转金币</b> <span class=m>对方需在背包领取</span><p class=m>只能转给好友 · 24 小时最多转出 $1,000,000 · 新账号注册满 48 小时后才能转账</p><select id=to>${fr.length ? fr.map((x) => `<option>${esc(x.name)}</option>`).join('') : '<option value="">（先添加好友）</option>'}</select><input id=am type=number placeholder="金额"><button onclick=send()>转账</button></div>
     <div class=c><b>💎 转砖石</b> <span class=m>直接到账</span><p class=m>只能转给好友 · 24 小时最多转出 50 颗 · 新账号注册满 48 小时后才能转账</p><select id=to2>${fr.length ? fr.map((x) => `<option>${esc(x.name)}</option>`).join('') : '<option value="">（先添加好友）</option>'}</select><input id=am2 type=number placeholder="砖石数量（1 – 50）"><button onclick=sendD()>转砖石</button></div>
     <div class="c sc"><table>${
-        TX.map((r) => {
-          const o = r.from_id == me.id;
-          return `<tr><td>${tm(r.created_at)}<td>${o ? '转出' : '转入'}<td class="${o ? 'd' : 'u'}">${o ? '-' : '+'}${f(r.amount)}</tr>`;
-        }).join('') || '<tr><td>暂无记录</tr>'
-      }</table></div>`;
+          TX.map((r) => {
+            const o = r.from_id == me.id;
+            return `<tr><td>${tm(r.created_at)}<td>${o ? '转出' : '转入'}<td class="${o ? 'd' : 'u'}">${o ? '-' : '+'}${f(r.amount)}</tr>`;
+          }).join('') || '<tr><td>暂无记录</tr>'
+        }</table></div>`
+      );
     };
     
     V.u = () =>
@@ -2689,7 +2693,47 @@
         ok = !mx && (+me.vip_exp || 0) >= NEED[l] && +me.diamonds >= (l == 9 ? 999 : 0);
       return ok || Object.values(VI).some((n) => n > 0) ? dR : '';
     };
-    const dotFr = () => (FL.some((x) => x.st == 'in') ? dR : '');
+    const dotFr = () => (FL.some((x) => x.st == 'in') || AG.length ? dR : '');
+    let AG = [],
+      AGshown = new Set();
+    async function lag() {
+      if (!me) return;
+      const r = await sb.rpc('my_admin_gifts');
+      if (r.error || !Array.isArray(r.data)) return;
+      AG = r.data;
+      AG.forEach((g) => {
+        if (!AGshown.has(g.id)) {
+          AGshown.add(g.id);
+          pop(agPop(g), 'claim');
+        }
+      });
+    }
+    const agAmt = (g) => [+g.cash > 0 ? '💵 $' + f(g.cash) : '', +g.dia > 0 ? '💎 ' + f(g.dia) : ''].filter(Boolean).join('<br>');
+    function agPop(g) {
+      return `<div class=sheet style="border-top:6px solid #f06595;text-align:center"><div class=tickfx>${giftBox(110)}</div><h3>🎁 你收到一份礼物</h3><p class=m>来自 ${esc(g.from || '管理员')}</p><p class=big>${agAmt(g)}</p><div class=r><button class=off onclick="popX()">稍后</button><button class=bu onclick="agClaim(${g.id})">领取</button></div></div>`;
+    }
+    async function agClaim(id) {
+      const r = await sb.rpc('claim_admin_gift', { p_id: id });
+      if (r.error) {
+        sfx('err');
+        msg(er(r.error));
+        popX();
+        await lag();
+        return R(true);
+      }
+      sfx('claim');
+      popX();
+      AG = AG.filter((x) => x.id != id);
+      await ld(true);
+      pop(
+        `<div class=sheet style="border-top:6px solid #22d3ee;text-align:center"><div class=tickfx>${giftBox(110, 1)}</div><h3>🎉 已领取</h3><p class=big>${agAmt(r.data)}</p><button class=wide onclick="popX()">好的</button></div>`,
+      );
+      R(true);
+    }
+    const agCard = () =>
+      AG.length
+        ? `<div class=c style="border:1px solid #f06595"><b>🎁 待领取的礼物</b>${AG.map((g) => `<div class=r style="border-top:1px solid #8882;margin-top:8px;padding-top:8px"><div style="flex:1"><span class=m>来自 ${esc(g.from || '管理员')}</span><br><b>${agAmt(g)}</b></div><button class=bu style="flex:none" onclick="agClaim(${g.id})">领取</button></div>`).join('')}</div>`
+        : '';
     async function lfr() {
       const r = await sb.rpc('friend_list');
       if (r.error || !Array.isArray(r.data)) return;
@@ -4454,7 +4498,7 @@
       rp(
         'admin_send',
         { p_to: ($('ap').value || '').trim(), p_cash: Math.floor(+$('ac').value || 0), p_dia: Math.floor(+$('ad').value || 0) },
-        '已发放',
+        '已发送，对方点击领取后到账',
       ).then((o) => {
         if (o) {
           ['ac', 'ad'].forEach((i) => ($(i).value = ''));
@@ -4475,13 +4519,16 @@
       await new Promise((ok) => setTimeout(ok, Math.max(0, 2300 - (Date.now() - t0))));
       await ld(true);
       const d = r.data,
-        big = d.big;
+        big = d.tier > 0,
+        TC = ['#a78bfa', '#22d3ee', '#fbbf24'],
+        TT = ['🎉 开启成功', '🌟 大奖！', '👑 超级大奖！！'],
+        tc = TC[d.tier || 0];
       let rain = '';
       for (let i = 0; i < 26; i++)
         rain += `<span class=drn style="left:${(i * 37 + 5) % 96}%;animation-delay:${((i * 0.13) % 1.6).toFixed(2)}s;animation-duration:${(1.6 + (i % 5) * 0.25).toFixed(2)}s;font-size:${18 + ((i * 7) % 16)}px">💎</span>`;
       sfx('claim');
       modal(
-        `<div class=sheet style="max-width:400px;text-align:center;position:relative;overflow:hidden;border-top:6px solid ${big ? '#22d3ee' : '#a78bfa'}">${rain}<div class=tickfx style="position:relative">${giftBox(130, 1)}</div><h3 style="position:relative;color:${big ? '#22d3ee' : '#a78bfa'}">${big ? '🌟 大奖！' : '🎉 开启成功'}</h3><p class=big style="position:relative"><span class=cnt id=admN>💎 0</span></p><p class=m style="position:relative">已到账，现在共有 💎${f(d.diamonds)}</p><button class=wide style="position:relative" onclick="modalX()">收下</button></div>`,
+        `<div class=sheet style="max-width:400px;text-align:center;position:relative;overflow:hidden;border-top:6px solid ${tc}">${rain}<div class=tickfx style="position:relative">${giftBox(130, 1)}</div><h3 style="position:relative;color:${tc}">${TT[d.tier || 0]}</h3><p class=big style="position:relative"><span class=cnt id=admN>💎 0</span></p><p class=m style="position:relative">已到账，现在共有 💎${f(d.diamonds)}</p><button class=wide style="position:relative" onclick="modalX()">收下</button></div>`,
       );
       const t1 = Date.now(),
         el = $('admN'),
@@ -4496,14 +4543,16 @@
       tk();
       R(true);
     }
-    const admWipe = () => {
-      if (
-        !confirm(
-          '⚠️ 确定清空【所有玩家】的数据吗？\n\n所有人（含机器人）的现金、持仓、合约、资产、VIP、记录都会回到初始状态，无法恢复！账号、名字、好友会保留。',
-        )
-      )
-        return;
-      return rp('admin_wipe_all', {}, '已清空');
+    const admWipe = () =>
+      modal(
+        `<div class=sheet style="max-width:400px"><h3>⚠️ 清空所有数据</h3><p class=m>所有人（含机器人）的现金、持仓、合约、资产、VIP、记录都会回到初始状态，<b>无法恢复</b>！账号、名字、好友会保留。</p><p class=m>请输入你的登录密码确认：</p><input id=wp type=password placeholder="管理员登录密码" autocomplete="current-password"><div class=r><button class=off onclick="modalX()">取消</button><button class=bu style="background:#b91c1c" onclick="admWipe2()">确认清空</button></div></div>`,
+      );
+    const admWipe2 = () => {
+      const p = $('wp') ? $('wp').value : '';
+      if (!p) return msg('请输入密码');
+      return rp('admin_wipe_all', { p_password: p }, '已清空').then((o) => {
+        if (o) modalX();
+      });
     };
     V.o = () =>
       (ADM === undefined && me && admChk(), '') +
@@ -4511,8 +4560,8 @@
     <div class=c><b>🎵 背景音乐</b><div class=r><button class="${musOn ? 'on' : 'off'}" onclick=tgM()>${musOn ? '音乐：开' : '音乐：关'}</button></div>音量<input type=range min=0 max=1 step=.05 value="${mvol}" oninput="mvol=+this.value;LS.s('mvol',mvol);AU.volume=mvol;if(GEN)GEN.mg.gain.value=.35*mvol" style="padding:0"><div class=r><button class="${msrc == 'gen' ? 'on' : 'off'}" onclick="smu('gen')">内置轻音乐</button><button class="${msrc == 'file' ? 'on' : 'off'}" onclick="smu('file')">我的音乐</button></div><p class=m>当前：${msrc == 'file' && mfile ? mfile.name : '内置轻音乐'}</p><label style="display:block;text-align:center;padding:9px 12px;border-radius:8px;background:var(--ac);color:#fff;font-weight:600;margin:4px 0">📁 上传我的音乐（mp3/m4a/wav/flac，≤300MB）<input id=mf type=file accept="audio/*,.mp3,.m4a,.wav,.flac,.aac,.ogg" onchange="upM(this)" style="display:none"></label><p class=m>上传的音乐只保存在这台设备的浏览器里，不会上传到服务器；换设备需重新上传。</p></div>` +
       (ADM
         ? `<div class=c style="border:1px solid #f0434388"><b>🛠️ 管理员</b><p class=m>只有管理员能看到这里。</p>
-    <div class=r style="align-items:center;margin:8px 0"><div style="flex:none">${giftBox(56)}</div><div style="flex:1"><b>🎁 管理员礼包</b><br><span class=m>99% 开出 💎100,000（可反复开启）</span></div><button class=bu style="flex:none" onclick=admBox()>开启</button></div>
-    <b>💸 无上限发放</b><p class=m>可以发给任何玩家，不扣自己的，不受每日上限限制。</p>
+    <div class=r style="align-items:center;margin:8px 0"><div style="flex:none">${giftBox(56)}</div><div style="flex:1"><b>🎁 管理员礼包</b><br><span class=m>66% 💎10,000 · 33% 💎60,000 · 1% 💎300,000（可反复开启）</span></div><button class=bu style="flex:none" onclick=admBox()>开启</button></div>
+    <b>💸 无上限发放</b><p class=m>可以发给任何玩家，不扣自己的，不受每日上限限制。对方会收到通知，点击「领取」后到账。</p>
     <input id=ap placeholder="对方用户名"><div class=r><input id=ac type=number placeholder="金币" style="margin:0"><input id=ad type=number placeholder="砖石 💎" style="margin:0"></div><button class="bu wide" onclick=admSend()>发放</button>
     <button class="bu wide" style="margin-top:14px;background:#7f1d1d" onclick=admWipe()>🗑️ 清空所有数据</button></div>`
         : '');
