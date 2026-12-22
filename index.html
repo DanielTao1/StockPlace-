@@ -187,6 +187,17 @@
     @keyframes pc2 { 0%, 44% { opacity: 0; } 50%, 100% { opacity: 1; } }
 
     /* v1.54 名字特效：橙=亮光+🍊 黄=微光+🍌 绿=微光+🌳 彩虹=霓虹+牛哥/NewBie 黑=烟雾+渐变黑白+变大变小 */
+    .vfx { position: relative; display: inline-block; vertical-align: middle; flex: none; }
+    .vfx > svg { position: relative; z-index: 1; display: block; }
+    .vfx::before { content: ''; position: absolute; inset: -22%; border-radius: 50%; background: radial-gradient(closest-side, var(--vc) 0%, color-mix(in srgb, var(--vc) 45%, transparent) 50%, transparent 74%); opacity: calc(.28 * var(--vs)); animation: nhal 2.6s ease-in-out infinite; pointer-events: none; }
+    .vfx.v-rainbow::before { inset: -32%; background: conic-gradient(#ff1744,#ffee00,#00ff6a,#00e5ff,#d500f9,#ff1744); filter: blur(7px); opacity: .5; animation: vspin 3s linear infinite; }
+    .vfx.v-black::before { inset: -34%; background: radial-gradient(closest-side, #7c3aedcc, #1e1b4b88 55%, transparent 76%); opacity: .85; }
+    .vfx.v-red::before, .vfx.v-orange::before { opacity: calc(.4 * var(--vs)); }
+    .vfx .nf { color: var(--vc); }
+    .vfx.v-rainbow .nf { font-weight: 900; color: hsl(var(--hh), 100%, 62%); text-shadow: 0 0 5px currentColor; }
+    @keyframes vspin { to { transform: rotate(360deg); } }
+    body.tz .vfx::before, body.tz .vfx .nf { animation: none !important; }
+    body.tz .vfx .nf { display: none; }
     .nw { position: relative; display: inline-block; }
     .nf { position: absolute; left: var(--x); bottom: 45%; font-size: var(--s, .65em); font-style: normal; line-height: 1; opacity: 0; pointer-events: none; z-index: 2; animation: nfx var(--t) ease-out var(--d) infinite; }
     @keyframes nfx { 0% { transform: translate3d(0,0,0) scale(.5) rotate(0); opacity: 0; } 18% { opacity: 1; } 100% { transform: translate3d(var(--dx,0), calc(var(--h) * -1), 0) scale(1.15) rotate(28deg); opacity: 0; } }
@@ -650,7 +661,7 @@
       }
       if (WCseen == null && !WC.busy && Date.now() - WC.t > 2000) chLoad();
       const lab = (AHR.find((r) => r[0] == ahd) || AHR[0])[2];
-      const shell = `<div class=c style="margin:0"><div onclick="go('v')" style="float:left;margin:0 10px 0 0">${vipb(vlv(), 64)}</div><b>${nm(me.username, me.name_color)}</b> <button onclick=out() class=sm style="float:right;padding:4px 10px">退出</button><button onclick="setLang()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🌐 ${LANG == 'en' ? '中文' : 'EN'}</button><button onclick="codeBox()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🎁 礼包码${dotPack()}</button>
+      const shell = `<div class=c style="margin:0"><div onclick="go('v')" style="float:left;margin:0 10px 0 0">${vipb(vlv(), 64, me.name_color)}</div><b>${nm(me.username, me.name_color)}</b> <button onclick=out() class=sm style="float:right;padding:4px 10px">退出</button><button onclick="setLang()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🌐 ${LANG == 'en' ? '中文' : 'EN'}</button><button onclick="codeBox()" class=sm style="float:right;padding:4px 10px;margin-right:6px">🎁 礼包码${dotPack()}</button>
     <div style="clear:both"></div><div class=m style="margin-top:4px">总资产</div><div id=hv class=hv></div><div id=hdl></div>
     <svg id=hsv viewBox="0 0 300 64" preserveAspectRatio="none" style="width:100%;height:64px;display:block;margin:4px 0;touch-action:pan-y" onpointerdown="ahMove(event)" onpointermove="ahMove(event)" onpointerup="ahEnd()" onpointerleave="ahEnd()" onpointercancel="ahEnd()"></svg>
     <div class=r style="margin:0">${AHR.map((r) => `<button class="${r[0] == ahd ? 'on' : 'off'}" style="padding:5px 0;margin:0;font-size:13px" onclick="ahSet(${r[0]})">${r[1]}</button>`).join('')}</div>
@@ -1938,7 +1949,7 @@
       WC.list
         .map(
           (x) =>
-            `<div class="chm${x.u == me.username ? ' me' : ''}"><span onclick="home('${esc(x.u)}')" class=chh>${vipb(Math.max(0, Math.min(10, +x.v || 0)), 26)}</span><div class=chb><div><span onclick="home('${esc(x.u)}')" class=chn>${nm(x.u, x.c)}</span> <span class=badge>${vn(Math.max(0, Math.min(10, +x.v || 0)))}</span> <span class=m>${new Date(x.at).toLocaleTimeString('zh', { hour12: false, hour: '2-digit', minute: '2-digit' })}</span></div><div class="cht nt">${esc(x.t)}</div></div></div>`,
+            `<div class="chm${x.u == me.username ? ' me' : ''}"><span onclick="home('${esc(x.u)}')" class=chh>${vipb(Math.max(0, Math.min(10, +x.v || 0)), 26, x.c)}</span><div class=chb><div><span onclick="home('${esc(x.u)}')" class=chn>${nm(x.u, x.c)}</span> <span class=badge>${vn(Math.max(0, Math.min(10, +x.v || 0)))}</span> <span class=m>${new Date(x.at).toLocaleTimeString('zh', { hour12: false, hour: '2-digit', minute: '2-digit' })}</span></div><div class="cht nt">${esc(x.t)}</div></div></div>`,
         )
         .join('') || '<p class=m style="text-align:center">还没有消息，来说第一句吧</p>';
     async function chLoad() {
@@ -3239,7 +3250,29 @@
       ],
       vlv = () => (me ? Math.max(0, Math.min(10, +me.vip || 0)) : 0),
       vn = (l) => (l < 10 ? 'VIP' + l : 'SVIP1');
-    function vipb(l, w) {
+    const VFX = {
+      red: ['#ff2b2b', ['🩸', '🩸'], 0.9],
+      orange: ['#ff9800', ['🍊', '🍊', '🍊'], 0.9],
+      yellow: ['#ffd600', ['🍌', '🍌'], 0.45],
+      green: ['#22c55e', ['🌳', '🌳'], 0.45],
+      purple: ['#a855f7', ['✦', '✧'], 0.6],
+      pink: ['#ff6ec7', ['♥', '♥', '♥'], 0.7],
+      tiffany: ['#0abab5', ['◆', '❖'], 0.8],
+      rainbow: ['#ff2bd6', ['牛', '哥', '✨', '🌈', '⭐'], 1.1],
+      black: ['#7c3aed', ['💀', '🦇', '🔥', '👿'], 1.2],
+    };
+    function vipb(l, w, c) {
+      const o = vipb0(l, w),
+        f = c && VFX[c];
+      if (!f) return o;
+      const L = w < 40 ? f[1].slice(0, 2) : f[1];
+      let fl = '';
+      L.forEach((ch, i) => {
+        fl += `<s class=nf style="--x:${(10 + ((i + 0.5) * 80) / L.length).toFixed(0)}%;--d:${((i * 0.55) % 2.4).toFixed(2)}s;--t:${(2.4 + (i % 3) * 0.4).toFixed(2)}s;--h:1.7em;--dx:${((i % 2 ? 1 : -1) * 0.5).toFixed(2)}em;--s:.7em;--hh:${(i * 67) % 360}">${ch}</s>`;
+      });
+      return `<span class="vfx v-${c}" style="--vc:${f[0]};--vs:${f[2]};width:${w}px;height:${w}px;font-size:${(w * 0.45).toFixed(0)}px">${o}${fl}</span>`;
+    }
+    function vipb0(l, w) {
       const [a, b] = VP[l],
         g = 'vg' + l,
         t = vn(l);
@@ -3781,7 +3814,7 @@
         item = (a) => CAT.find((x) => x.id == a.item_id);
       $('hm').innerHTML =
         `<div class=r style="margin-bottom:6px"><b class=big style="flex:1">🏡 ${esc(n)} 的家园</b><button class=off style="flex:none" onclick=hx()>✕ 关闭</button></div>${sceneH(d, cfg)}
-    <div class=c style="margin-top:8px"><div class=r><div style="flex:none;width:72px">${vipb(vip, 72)}</div><div style="flex:1"><b class=big>${esc(n)}</b><br><b>${vn(vip)}</b> <span class=m>· 资产 ${cnt} 件</span></div>${mine ? '<button style="flex:none;padding:5px 10px" onclick="hChar()">修改角色</button>' : ''}</div></div>` +
+    <div class=c style="margin-top:8px"><div class=r><div style="flex:none;width:72px">${vipb(vip, 72, d.name_color || (n == me.username ? me.name_color : ''))}</div><div style="flex:1"><b class=big>${esc(n)}</b><br><b>${vn(vip)}</b> <span class=m>· 资产 ${cnt} 件</span></div>${mine ? '<button style="flex:none;padding:5px 10px" onclick="hChar()">修改角色</button>' : ''}</div></div>` +
         (mine
           ? `<div class=c><b>🖼️ 家园背景</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${own.map((k) => `<button class="${cfg.skin == k ? 'on' : 'off'}" style="margin:0" onclick="hSet({skin:'${k}'})">${(HSM[k] || { n: k }).n}</button>`).join('')}</div><p class=m>想要更多背景？到「商城」用钻石购买家园皮肤。</p></div>
     <div class=c><b>🎨 装扮家园</b><p class=m>点击你的资产放进家园，每种类型放一件；人物固定在左边，资产在中右侧。</p>${kinds
